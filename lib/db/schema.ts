@@ -367,3 +367,21 @@ export const adminNotifications = pgTable(
   },
   (t) => [index('admin_notifications_created_idx').on(t.createdAt)]
 )
+
+/** A charity's column matching for a file layout we don't recognise, remembered so the next upload of that layout needs no matching. */
+export const columnMappings = pgTable(
+  'column_mappings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    charityId: uuid('charity_id').notNull().references(() => charities.id, { onDelete: 'cascade' }),
+    /** A hash of the file's column headings (see layoutSignature). */
+    signature: text('signature').notNull(),
+    /** Which of the file's columns is the title, first name, ... (the matching screen's result). */
+    mapping: jsonb('mapping').notNull(),
+    giftAid: jsonb('gift_aid').notNull(),
+    /** Payment status column and which values count as paid (null: the file has no status column). */
+    paymentStatus: jsonb('payment_status'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('column_mappings_unique').on(t.charityId, t.signature)]
+)

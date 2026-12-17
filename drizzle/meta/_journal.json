@@ -50,6 +50,13 @@
       "when": 1795124617005,
       "tag": "0006_useful_johnny_blaze",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797548935106,
+      "tag": "0007_worthless_miracleman",
+      "breakpoints": true
     }
   ]
 }

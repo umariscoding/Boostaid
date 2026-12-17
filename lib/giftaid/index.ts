@@ -19,7 +19,7 @@
  *   pack.ts      puts it all in one zip
  */
 export { buildClaim, JustGivingError, MAX_ROWS_PER_HMRC_FILE } from './engine'
-export type { ClaimResult, ClaimRow, ReviewRow, IneligibleRow, Change, HmrcFilePlan, SheetNote, BuildOptions } from './engine'
+export type { ClaimResult, ClaimRow, ReviewRow, IneligibleRow, Change, HmrcFilePlan, SheetNote, BuildOptions, PossibleDuplicate, FileWarning } from './engine'
 export { buildClaimPack } from './pack'
 export type { UploadedFile, ClaimPack } from './pack'
 export { readTables, sha256Hex } from './read'

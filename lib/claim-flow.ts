@@ -1,5 +1,6 @@
 import type { Table } from '@/lib/giftaid/read'
 import { buildClaim, type ClaimResult } from '@/lib/giftaid'
+import { sha256Hex } from '@/lib/giftaid/read'
 
 export interface Upload {
   name: string
@@ -39,30 +40,67 @@ export function blankSources(tables: Table[], sources: string[]): Table[] {
 }
 
 export const CASH_BOOK_HEADINGS = ['Title', 'First name', 'Last name', 'House name or number', 'Postcode', 'Donation date', 'Amount']
+/** A matched sheet is laid out like the cash book, plus the donor's email (kept so held-back donors can be emailed). */
+const MAPPED_HEADINGS = [...CASH_BOOK_HEADINGS, 'Email']
 
 export interface MappingLike {
   [target: string]: string | string[] | null
 }
 
+/** Which values of a column to keep: Gift Aid "Yes", payment status "Succeeded"... */
+export interface KeepValues {
+  column: string | null
+  valuesToKeep: string[]
+}
+
+/** Payment statuses that mean the money arrived. Everything else (failed, refunded, pending, cancelled...) is left out. */
+const PAID = /^(succeed|success|paid|complete|charged|captured|settled|received|confirmed|approved|processed|ok$|accepted|cleared|valid)/i
+export const looksPaid = (v: string) => PAID.test(v.trim())
+
+/** The column that holds payment status, if any: "Status", "Payment status", "Donation status"... (never a Gift Aid status). */
+export function guessStatusColumn(headings: string[]): string | null {
+  const h = headings.find((x) => {
+    const k = x.toLowerCase().replace(/[^a-z]/g, '')
+    return /status|paymentstate|state$/.test(k) && !/giftaid|tax|marketing|consent/.test(k)
+  })
+  return h ?? null
+}
+
+/** A key for "this layout of columns", so a charity's matching can be remembered for next time. */
+export async function layoutSignature(headings: string[]): Promise<string> {
+  const norm = headings.map((h) => text(h).toLowerCase()).filter(Boolean).sort().join('|')
+  return sha256Hex(new TextEncoder().encode(norm))
+}
+
+/** True if every column a saved matching points at is still in this file. */
+export function mappingFits(headings: string[], mapping: MappingLike, ...extra: (KeepValues | null | undefined)[]): boolean {
+  const have = new Set(headings.map(text))
+  const cols = Object.values(mapping).flatMap((v) => (Array.isArray(v) ? v : v ? [v] : []))
+  for (const e of extra) if (e?.column) cols.push(e.column)
+  return cols.every((c) => have.has(c))
+}
+
 /**
  * A sheet the engine did not recognise, re-laid-out with HMRC's own cash-book headings so the normal cleaning
- * rules apply to it. Only rows whose Gift Aid value was ticked are kept; positions are preserved.
+ * rules apply to it. Only rows whose Gift Aid value was ticked, and whose payment completed, are kept; positions are preserved.
  */
-export function mapToCashBook(t: Table, mapping: MappingLike, giftAid: { column: string | null; valuesToKeep: string[] }): Table {
+export function mapToCashBook(t: Table, mapping: MappingLike, giftAid: KeepValues, status?: KeepValues | null): Table {
   const headings = (t.rows[0] ?? []).map(text)
   const idx = (name: string | string[] | null | undefined): number[] =>
     (Array.isArray(name) ? name : name ? [name] : []).map((n) => headings.indexOf(n)).filter((i) => i >= 0)
   const one = (key: string) => idx(mapping[key])[0] ?? -1
-  const iTitle = one('Title'), iFirst = one('First Name'), iLast = one('Last Name'), iPost = one('Postcode'), iDate = one('Date'), iAmt = one('Amount')
+  const iTitle = one('Title'), iFirst = one('First Name'), iLast = one('Last Name'), iPost = one('Postcode'), iDate = one('Date'), iAmt = one('Amount'), iEmail = one('Email')
   const iAddr = idx(mapping['Address'])
   const iGift = giftAid.column ? headings.indexOf(giftAid.column) : -1
   const keep = new Set(giftAid.valuesToKeep)
+  const iStatus = status?.column ? headings.indexOf(status.column) : -1
+  const keepStatus = new Set(status?.valuesToKeep ?? [])
 
-  const rows: unknown[][] = [CASH_BOOK_HEADINGS]
+  const rows: unknown[][] = [MAPPED_HEADINGS]
   for (const r of t.rows.slice(1)) {
-    const keepRow = !isEmptyRow(r) && (iGift < 0 || keep.has(text(r[iGift])))
+    const keepRow = !isEmptyRow(r) && (iGift < 0 || keep.has(text(r[iGift]))) && (iStatus < 0 || keepStatus.has(text(r[iStatus])))
     if (!keepRow) {
-      rows.push(CASH_BOOK_HEADINGS.map(() => null))
+      rows.push(MAPPED_HEADINGS.map(() => null))
       continue
     }
     const get = (i: number) => (i >= 0 ? r[i] ?? null : null)
@@ -74,6 +112,7 @@ export function mapToCashBook(t: Table, mapping: MappingLike, giftAid: { column:
       get(iPost),
       get(iDate),
       get(iAmt),
+      get(iEmail),
     ])
   }
   return { fileName: t.fileName, sheetName: `${t.sheetName} (mapped)`, rows }

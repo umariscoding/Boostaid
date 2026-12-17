@@ -18,7 +18,7 @@ import type { ClaimDto } from '@/lib/claims'
 import { giftAidOn } from '@/lib/claims'
 import { JustGivingError, PROFILES, readTables, type ClaimResult } from '@/lib/giftaid'
 import type { Table } from '@/lib/giftaid/read'
-import { mapToCashBook, tableKey, tableRecords, withoutAlreadyClaimed, type AlreadyClaimed, type Upload } from '@/lib/claim-flow'
+import { layoutSignature, mapToCashBook, mappingFits, tableKey, tableRecords, withoutAlreadyClaimed, type AlreadyClaimed, type KeepValues, type MappingLike, type Upload } from '@/lib/claim-flow'
 import { assemblePack, buildSchedules, scheduleName, type NamedSchedule } from '@/lib/claim-pack'
 import { buildSimpleSheets, simpleSheetName } from '@/lib/claim-extras'
 import OptionalChecks from '@/components/claim-optional-checks'
@@ -66,6 +66,16 @@ const tick = (ms: number) => new Promise((r) => setTimeout(r, ms))
  * Donations the donor fixed ("Ready – recovered") join a claim as one more file, laid out like HMRC's cash book, so the
  * normal cleaning rules and schedule building apply. Row N of this file is `pool[N - 2]`.
  */
+/** An unrecognised sheet with a real table in it (not a "How to fill in" notes sheet). */
+const looksLikeData = (t: Table) => (t.rows[0] ?? []).filter((h) => String(h ?? '').trim()).length >= 4 && t.rows.slice(1).filter((r) => r.some((v) => v !== null && v !== '')).length >= 2
+const headingsOf = (t: Table) => (t.rows[0] ?? []).map((h) => String(h ?? '').trim())
+
+interface SavedMatching {
+  mapping: MappingLike
+  giftAid: KeepValues
+  paymentStatus: KeepValues | null
+}
+
 const RECOVERED_FILE = 'Recovered_by_BoostAid.csv'
 const csvCell = (v: unknown) => { const t = String(v ?? ''); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t }
 function recoveredUpload(pool: RecoveryRowDto[]): Upload {
@@ -109,6 +119,7 @@ export default function ClaimBuilder() {
   // Donations fixed by their donors that could still join this claim, and the ones that did (in file order)
   const [poolAvail, setPoolAvail] = useState<RecoveryRowDto[]>([])
   const [panelKey, setPanelKey] = useState(0)
+  const [autoMatched, setAutoMatched] = useState<string[]>([]) // files matched automatically from this charity's saved matching
   const poolInClaim = useRef<RecoveryRowDto[]>([])
   const tableCache = useRef(new Map<string, Table[]>())
   const allTables = useRef<Table[]>([])
@@ -136,6 +147,7 @@ export default function ClaimBuilder() {
       throw new Error('This looks like a small donations (GASDS) file: a receipt list, a banking export or the BoostAid template. Upload it on the Small donations page, using “Upload receipts”. This page is for Gift Aid donation exports.')
     }
     const effective = tables.map((t) => mapped[tableKey(t)] ?? t)
+    allTables.current = effective // matched sheets carry the donor's email too, for the recovery emails
 
     // Before anything is saved: donations already claimed for this charity are taken out of this claim
     // (repeatedly, because taking one out can bring back a copy of it from another sheet)
@@ -146,6 +158,31 @@ export default function ClaimBuilder() {
         body: JSON.stringify({ charityId, items }),
       })).claimed
     )
+
+    // Layouts we don't recognise: use what this charity matched last time, otherwise open the matching screen by itself
+    const unknown = res.sheets.filter((x) => x.platform.startsWith('Unknown layout')).map((x) => effective.find((t) => tableKey(t) === x.table)).filter((t): t is Table => !!t && looksLikeData(t))
+    if (unknown.length) {
+      const next = { ...mapped }
+      const matched: string[] = []
+      for (const t of unknown) {
+        try {
+          const sig = await layoutSignature(headingsOf(t))
+          const { saved } = await apiJson<{ saved: SavedMatching | null }>(`/api/column-mappings?charity=${charityId}&signature=${sig}`)
+          if (saved && mappingFits(headingsOf(t), saved.mapping, saved.giftAid, saved.paymentStatus)) {
+            next[tableKey(t)] = mapToCashBook(t, saved.mapping, saved.giftAid, saved.paymentStatus)
+            matched.push(t.fileName)
+          }
+        } catch {
+          // no saved matching available: the person matches it by hand below
+        }
+      }
+      if (matched.length) {
+        setMappedTables(next)
+        setAutoMatched((a) => [...new Set([...a, ...matched])])
+        return analyse(ups, next, charityId) // read it again with the saved matching applied
+      }
+      setMapperTable(unknown[0])
+    }
 
     // Donations fixed by donors that could join this claim (not ones already in it, and not ones this file now has ready)
     const hasPool = ups.some((u) => u.name === RECOVERED_FILE)
@@ -200,9 +237,19 @@ export default function ClaimBuilder() {
     }, 'Reading your files and applying the Gift Aid rules...')
   }
 
-  const onMapped = async (mapping: ColumnMapping, config: GiftAidConfig) => {
+  const onMapped = async (mapping: ColumnMapping, config: GiftAidConfig, status: GiftAidConfig | null) => {
     if (!mapperTable) return
-    const mapped = { ...mappedTables, [tableKey(mapperTable)]: mapToCashBook(mapperTable, mapping, config) }
+    const mapped = { ...mappedTables, [tableKey(mapperTable)]: mapToCashBook(mapperTable, mapping, config, status) }
+    // Remember it for this charity, so the same layout needs no matching next time
+    layoutSignature(headingsOf(mapperTable))
+      .then((signature) =>
+        apiJson('/api/column-mappings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ charityId: fileCharityId, signature, mapping, giftAid: config, paymentStatus: status }),
+        })
+      )
+      .catch(() => {})
     setMappedTables(mapped)
     setMapperTable(null)
     await run(() => analyse(uploads, mapped, fileCharityId), 'Applying the Gift Aid rules...')
@@ -266,6 +313,7 @@ export default function ClaimBuilder() {
     setSavedTab('files')
     setDownloaded(false)
     setError(null)
+    setAutoMatched([])
     setMapperTable(null)
     setFileCharityId('')
     allTables.current = []
@@ -485,7 +533,7 @@ export default function ClaimBuilder() {
         {/* ---------- Review ---------- */}
         {phase === 'review' && result && mapperTable && (
           <>
-            <ColumnMapper detectedColumns={(mapperTable.rows[0] ?? []).map((h, i) => String(h ?? '').trim() || `Column ${i + 1}`)} sampleData={tableRecords(mapperTable)} onMappingComplete={onMapped} />
+            <ColumnMapper key={tableKey(mapperTable)} detectedColumns={(mapperTable.rows[0] ?? []).map((h, i) => String(h ?? '').trim() || `Column ${i + 1}`)} sampleData={tableRecords(mapperTable)} onMappingComplete={onMapped} />
             <Button variant="outline" onClick={() => setMapperTable(null)}>Cancel</Button>
           </>
         )}
@@ -493,6 +541,48 @@ export default function ClaimBuilder() {
         {phase === 'review' && result && !mapperTable && (
           <>
             <FilesRead result={result} />
+
+            {result.warnings.length > 0 && (
+              <div role="alert" className="rounded-2xl border border-bad/30 bg-bad-soft p-5">
+                <div className="flex gap-3">
+                  <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-bad" />
+                  <div>
+                    <div className="font-semibold text-bad">Check this file before saving</div>
+                    <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-bad/90">
+                      {result.warnings.map((w) => <li key={w.table}>{w.message}</li>)}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {autoMatched.length > 0 && (
+              <div className="rounded-2xl bg-info-soft px-5 py-3 text-sm text-info">
+                Matched automatically from the last time this charity uploaded this layout: {autoMatched.join(', ')}.
+              </div>
+            )}
+
+            {result.possibleDuplicates.length > 0 && (
+              <div className="rounded-2xl border border-warn-line bg-warn-soft p-5">
+                <div className="flex gap-3">
+                  <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-warn" />
+                  <div className="w-full">
+                    <div className="font-medium text-warn">
+                      {result.possibleDuplicates.length.toLocaleString()} possible duplicate{result.possibleDuplicates.length === 1 ? '' : 's'}: please check
+                    </div>
+                    <p className="text-sm text-warn/90">These rows have no donation number, and the same name, date and amount appear more than once. They are all still in the claim: remove a row from your file if it really is the same donation.</p>
+                    <ul className="mt-3 space-y-1 text-sm text-ink">
+                      {result.possibleDuplicates.slice(0, 8).map((d) => (
+                        <li key={`${d.name}|${d.date}|${d.amount}`}>
+                          {d.name} · {gbp(d.amount)} · {fmtPlainDate(d.date)} · appears {d.count} times
+                        </li>
+                      ))}
+                      {result.possibleDuplicates.length > 8 && <li className="text-muted">and {result.possibleDuplicates.length - 8} more</li>}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {poolAvail.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-good-line bg-good-soft px-6 py-5 text-good">
@@ -806,6 +896,13 @@ function FilesRead({ result }: { result: ClaimResult }) {
           </span>
         )
       )}
+      {result.sheets
+        .filter((sh) => sh.sameInOtherFile > 0)
+        .map((sh) => (
+          <span key={`dup-${sh.table}`} className="rounded-full bg-[#f1eff6] px-3 py-1.5 text-muted" title="The same platform and donation ID was already read from another file you uploaded, so it is counted once.">
+            {label(sh.table)}: {sh.sameInOtherFile.toLocaleString()} donation{sh.sameInOtherFile === 1 ? '' : 's'} already in another file, counted once
+          </span>
+        ))}
       {result.sheets
         .filter((sh) => sh.copiesSkipped > 0)
         .map((sh) => (

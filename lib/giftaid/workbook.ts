@@ -68,10 +68,10 @@ export async function buildClaimWorkbook(res: ClaimResult, fingerprints: Fingerp
   const bold = (r: ExcelJS.Row) => { r.font = { bold: true } }
   ad.addRow([`BoostAid cleaning summary - ${res.platforms.join(' + ')}`]).font = { bold: true, size: 14 }
   ad.addRow([`Generated ${generated}`]); ad.addRow([])
-  bold(ad.addRow(['Source file / sheet', 'Platform', 'Lines read', 'Exact copies skipped', 'Ready', 'Needs review', 'Not eligible']))
+  bold(ad.addRow(['Source file / sheet', 'Platform', 'Lines read', 'Copies skipped (exact copies, or already read from another file)', 'Ready', 'Needs review', 'Not eligible']))
   for (const sh of res.sheets) {
     const count = (rows: { source: string }[]) => rows.filter((r) => r.source.startsWith(sh.table + '!')).length
-    ad.addRow([sh.table, sh.dateOrder ? `${sh.platform} - dates ${sh.dateOrder}` : sh.platform, sh.rowsUsed, sh.copiesSkipped,
+    ad.addRow([sh.table, sh.dateOrder ? `${sh.platform} - dates ${sh.dateOrder}` : sh.platform, sh.rowsUsed, sh.copiesSkipped + sh.sameInOtherFile,
       count(res.ready) + count(res.overseas), count(res.review), count(res.ineligible)])
   }
   ad.addRow([]); bold(ad.addRow(['Original file', 'Size (bytes)', 'Fingerprint (SHA-256) - proves the file was not changed']))

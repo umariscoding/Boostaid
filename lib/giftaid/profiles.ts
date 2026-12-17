@@ -49,16 +49,28 @@ export const PROFILES: Profile[] = [
     headings: ['Donation ID', 'Gift Aid', 'Billing Zip'],
     claimsGiftAid: false,
     map: (d) => {
+      // LaunchGood has two reports. The payout/transactions report has Type = donation / refund / payout / reserve.
+      // The donor report has a Status (Charged, Chargeback, ...) and its "Type" is the card (Visa, Mastercard), with the
+      // amount in "Donation Amount (DC)".
+      const donorReport = 'Donation Amount (DC)' in d || ('Status' in d && !('Transfer ID' in d))
       const type = s(d['Type']).toLowerCase()
+      const status = s(d['Status']).toLowerCase()
+      const reversed = donorReport && /refund|charge\s*-?back|disput|revers/.test(status)
+      let kindOk: string | null
+      if (donorReport) kindOk = status === 'charged' || status === 'completed' || status === 'succeeded' ? null : `Status ${s(d['Status']) || 'blank'}`
+      else kindOk = type === 'donation' ? null : `Not a donation (${s(d['Type']) || 'blank'})` // reserve, payout, refund, adjustment
       return {
         id: d['Donation ID'],
-        kindOk: type === 'donation' ? null : `Not a donation (${s(d['Type']) || 'blank'})`, // reserve, payout, refund, adjustment
+        kindOk,
         giftAid: yes(d['Gift Aid']),
-        amount: num(d['Donation Amount']), currency: s(d['Donation Currency']) || 'GBP', gbpEst: num(d['Amount (May be approx.) (PC)']),
+        amount: num(donorReport ? d['Donation Amount (DC)'] : d['Donation Amount']),
+        currency: s(donorReport ? d['Donation Currency (DC)'] : d['Donation Currency']) || 'GBP',
+        gbpEst: num(col(d, 'Amount (May be approx.)')),
         first: s(d['First Name']), last: s(d['Last Name']), billing: s(d['Billing Name']), title: '',
         lines: [d['Billing Address'], d['Billing Address 2']], postcode: d['Billing Zip'],
         country: s(d['Billing Country']), dateRaw: d['Created Date'],
-        refundOf: type === 'refund' ? d['Donation ID'] : undefined,
+        // A refund line, or a charged-back / refunded donor-report row, cancels that donation wherever else it appears
+        refundOf: type === 'refund' || reversed ? d['Donation ID'] : undefined,
       }
     },
   },
@@ -136,7 +148,8 @@ export const PROFILES: Profile[] = [
     map: (d) => ({
       id: d['Charity Donation Ref'] || d['Donation Ref'],
       kindOk: s(d['Donor Organisation']) ? `Given on behalf of an organisation (${s(d['Donor Organisation'])}) - Gift Aid is for individuals only` : null,
-      giftAid: num(col(d, 'Gift Aid Amount')) > 0, // no yes/no column: a Gift Aid amount means a declaration was made
+      // Some exports say Yes / No in the Gift Aid column, others give an amount: either means a declaration was made
+      giftAid: yes(col(d, 'Gift Aid Amount')) || num(col(d, 'Gift Aid Amount')) > 0,
       amount: num(d['Donation Amount Original']), currency: s(d['Donation Currency']) || 'GBP', gbpEst: num(col(d, 'Donation Amount (')),
       first: s(d['Donor Forename']), last: s(d['Donor Surname']), billing: '', title: s(d['Donor Title']),
       lines: [d['Donor Address Line 1'], d['Donor Address Line 2']], postcode: d['Donor Postcode'],

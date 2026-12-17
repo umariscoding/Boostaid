@@ -66,7 +66,24 @@ export interface SheetNote {
   platform: string           // "LaunchGood" or "Unknown layout - use the column-mapping screen"
   rowsUsed: number
   copiesSkipped: number
+  /** Donations in this sheet that were already read from another file (same platform + donation ID), so counted once. */
+  sameInOtherFile: number
   dateOrder: 'US (month first)' | 'UK (day first)' | ''
+}
+
+/** Same name + date + amount on rows that have no donation number: may be the same donation twice. Never removed automatically. */
+export interface PossibleDuplicate {
+  name: string
+  date: string | null
+  amount: number
+  count: number
+  sources: string[]
+}
+
+/** A file that looks wrong: every row left out, no Gift Aid at all, or no rows. Shown as "Check this file before saving". */
+export interface FileWarning {
+  table: string
+  message: string
 }
 
 export interface HmrcFilePlan {
@@ -87,6 +104,8 @@ export interface ClaimResult {
   review: ReviewRow[]
   ineligible: IneligibleRow[]
   changes: Change[]
+  possibleDuplicates: PossibleDuplicate[]
+  warnings: FileWarning[]
   files: HmrcFilePlan[]        // UK files first, then overseas
   box1Date: string | null      // earliest donation in the claim (HMRC Box 1)
   totals: {
@@ -115,6 +134,7 @@ export function buildClaim(tables: Table[], opts: BuildOptions = {}): ClaimResul
   // ---------------------------------------------------------------- 1. read + detect platform per sheet
   const raw: Rec[] = []
   const seen = new Set<string>()
+  const donationIn = new Map<string, string>()      // platform + donation ID -> the sheet it was first read from
   const sheets: SheetNote[] = []
   const platforms: string[] = []
   for (const t of tables) {
@@ -123,9 +143,9 @@ export function buildClaim(tables: Table[], opts: BuildOptions = {}): ClaimResul
     const hdr = t.rows[0].map((h) => s(h))
     if (isJustGiving(hdr)) throw new JustGivingError()
     const prof = detectProfile(hdr)
-    if (!prof) { sheets.push({ table: title, platform: 'Unknown layout - use the column-mapping screen', rowsUsed: 0, copiesSkipped: 0, dateOrder: '' }); continue }
+    if (!prof) { sheets.push({ table: title, platform: 'Unknown layout - use the column-mapping screen', rowsUsed: 0, copiesSkipped: 0, sameInOtherFile: 0, dateOrder: '' }); continue }
     if (!platforms.includes(prof.name)) platforms.push(prof.name)
-    let added = 0, skipped = 0
+    let added = 0, skipped = 0, sameElsewhere = 0
     const table: Rec[] = []
     t.rows.slice(1).forEach((r, idx) => {
       if (!r.some((v) => v !== null && v !== undefined && v !== '')) return
@@ -134,13 +154,22 @@ export function buildClaim(tables: Table[], opts: BuildOptions = {}): ClaimResul
       seen.add(key)
       const d: Record<string, unknown> = {}
       hdr.forEach((h, i) => { d[h] = r[i] ?? null })
-      table.push({ ...prof.map(d), where: `${title}!${idx + 2}`, platform: prof.name, claims: prof.claimsGiftAid, dateFmt: 'DMY4' })
+      const rec = prof.map(d)
+      // The same donation in two uploaded files (e.g. LaunchGood donor report + payout report) is read once.
+      // Only real donation rows count here: a refund line shares the donation's ID and must still be seen.
+      const dKey = !rec.kindOk && s(rec.id) ? `${prof.name}\u0000${s(rec.id)}` : ''
+      if (dKey) {
+        const first = donationIn.get(dKey)
+        if (first && first !== title) { sameElsewhere++; return }
+        if (!first) donationIn.set(dKey, title)
+      }
+      table.push({ ...rec, where: `${title}!${idx + 2}`, platform: prof.name, claims: prof.claimsGiftAid, dateFmt: 'DMY4' })
       added++
     })
     const fmt = detectDateOrder(table.filter((x) => !(x.dateRaw && typeof x.dateRaw === 'object')).map((x) => x.dateRaw)) // per file
     table.forEach((x) => { x.dateFmt = fmt })
     raw.push(...table)
-    sheets.push({ table: title, platform: prof.name, rowsUsed: added, copiesSkipped: skipped, dateOrder: fmt.startsWith('M') ? 'US (month first)' : 'UK (day first)' })
+    sheets.push({ table: title, platform: prof.name, rowsUsed: added, copiesSkipped: skipped, sameInOtherFile: sameElsewhere, dateOrder: fmt.startsWith('M') ? 'US (month first)' : 'UK (day first)' })
   }
   const refunded = new Set(raw.filter((r) => r.refundOf !== undefined && r.refundOf !== null && r.refundOf !== '').map((r) => s(r.refundOf)))
 
@@ -234,7 +263,10 @@ export function buildClaim(tables: Table[], opts: BuildOptions = {}): ClaimResul
     const origAddr = r.lines.filter((x) => s(x)).map((x) => s(x)).join(' | ')
     const fieldPairs: [Change['field'], unknown, string][] = [['First Name', r.first, out.firstName], ['Last Name', r.last, out.lastName], ['House', origAddr, out.house], ['Postcode', s(r.postcode), out.postcode]]
     for (const [field, o, c] of fieldPairs) if (s(o) !== s(c)) changes.push({ donationId: r.id, field, original: o, cleaned: c })
-    out.cleaned = changes.length > changesBefore
+    // "Cleaned" = a name, title, postcode or house number was actually corrected. Pulling the house number out of
+    // the address is how the field is built, not a correction (it is still in the Changes Log).
+    const realFix = changes.slice(changesBefore).some((c) => c.field !== 'House' || !origAddr.toLowerCase().includes(String(c.cleaned).toLowerCase()))
+    out.cleaned = realFix
 
     if (why.length) {
       review.push({
@@ -250,9 +282,44 @@ export function buildClaim(tables: Table[], opts: BuildOptions = {}): ClaimResul
   const files = [...plan(ready, 'UK_schedule', 'UK'), ...plan(overseas, 'Overseas_schedule', 'Overseas')]
   const claimed = [...ready, ...overseas]
   const ukTot = sum(ready), osTot = sum(overseas), rvTot = sum(review)
+
+  // Rows with no donation number can't be matched exactly. The same name + date + amount may be one donation twice:
+  // flag it for a person to check, never remove it.
+  const noId = [...ready, ...overseas, ...review].filter((r) => r.donationId === null || r.donationId === undefined || s(r.donationId) === '')
+  const dupGroups = new Map<string, ClaimRow[]>()
+  for (const r of noId) {
+    const k = `${r.firstName} ${r.lastName}`.toLowerCase().replace(/\s+/g, ' ').trim() + '|' + (r.date ?? '') + '|' + r.amount.toFixed(2)
+    dupGroups.set(k, [...(dupGroups.get(k) ?? []), r])
+  }
+  const possibleDuplicates: PossibleDuplicate[] = [...dupGroups.values()]
+    .filter((g) => g.length > 1)
+    .map((g) => ({ name: `${g[0].firstName} ${g[0].lastName}`.trim(), date: g[0].date, amount: g[0].amount, count: g.length, sources: g.map((x) => x.source) }))
+
+  // A file that looks wrong should say so, instead of quietly claiming nothing.
+  const warnings: FileWarning[] = []
+  for (const sh of sheets) {
+    if (sh.platform.startsWith('Unknown layout')) continue
+    const mine = <T extends { source: string }>(rows: T[]) => rows.filter((r) => r.source.startsWith(sh.table + '!'))
+    const name = sh.table.replace(/:(Sheet1|CSV)$/, '').replace(':', ' · ')
+    if (sh.rowsUsed === 0) {
+      if (sh.sameInOtherFile === 0 && sh.copiesSkipped === 0) warnings.push({ table: sh.table, message: `${name} has no donations in it.` })
+      continue
+    }
+    if (mine(ready).length + mine(overseas).length + mine(review).length > 0) continue
+    const reasons = counter(mine(ineligible).map((r) => r.reason))
+    const top = reasons[0]
+    const noGiftAid = top?.[0] === 'No Gift Aid declaration'
+    warnings.push({
+      table: sh.table,
+      message: noGiftAid
+        ? `${name}: nothing could be claimed. ${top![1].toLocaleString()} of its ${sh.rowsUsed.toLocaleString()} rows have no Gift Aid declaration. Check this export includes the Gift Aid column, or that it is the right report.`
+        : `${name}: every row was left out${top ? ` (mostly "${top[0]}", ${top[1].toLocaleString()} rows)` : ''}. Check this is the right file or report before saving.`,
+    })
+  }
+
   const reviewedTotal = reviewedLines.reduce((a, r) => a + (r.currency.toUpperCase() === 'GBP' ? r.amount : (r.gbpEst ?? 0)), 0)
   return {
-    platforms, sheets, linesRead: raw.length, ready, overseas, review, ineligible, changes, files,
+    platforms, sheets, linesRead: raw.length, ready, overseas, review, ineligible, changes, possibleDuplicates, warnings, files,
     box1Date: claimed.length ? claimed.map((r) => r.date!).sort()[0] : null,
     totals: {
       ukDonations: ukTot, overseasDonations: osTot, reviewDonations: rvTot, giftAid: (ukTot + osTot) * 0.25,
