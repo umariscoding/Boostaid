@@ -47,7 +47,7 @@ function Step({ n, state, title, children }: { n: number; state: string; title: 
   <section className={`grid grid-cols-[40px_1fr] gap-x-4 rounded-2xl border bg-white p-5 ${stepCls(state)}`}>
     <span aria-hidden className={`row-span-2 grid h-10 w-10 place-items-center rounded-full font-display font-bold ${badgeCls(state)}`}>{state === 'done' ? '✓' : n}</span>
     <h2 className="pt-1.5 font-display text-lg font-semibold text-ink">{state === 'done' && <span className="sr-only">Done: </span>}{title}</h2>
-    <div className="mt-2 space-y-3 text-base text-ink">{children}</div>
+    <div className="mt-2 flex flex-col gap-3 text-base text-ink">{children}</div>
   </section>
   )
 }
@@ -428,7 +428,7 @@ export default function SmallDonationsPage() {
                     <td className={`${td} text-right`}>
                       <div className="flex items-center justify-end gap-2">
                         {c.status === 'submitted' && <Button size="sm" variant="success" onClick={() => setReceivedFor(c)}>Mark received</Button>}
-                        <Link href={`/gasds/claims/${c.id}`} className="inline-flex h-10 items-center md:h-9 rounded-full border border-line-strong bg-white px-4 text-sm font-medium text-ink hover:bg-wash">View evidence</Link>
+                        <Link href={`/gasds/claims/${c.id}`} className="inline-flex h-10 items-center whitespace-nowrap md:h-9 rounded-full border border-line-strong bg-white px-4 text-sm font-medium text-ink hover:bg-wash">View evidence</Link>
                       </div>
                     </td>
                   </tr>
