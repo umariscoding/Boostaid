@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server'
 import { eq, sql } from 'drizzle-orm'
 import { charities, getDb } from '@/lib/db'
-import { UUID_RE, withAuth } from '@/lib/api'
+import { UUID_RE, requireAdmin, withAuth } from '@/lib/api'
+import { requireCharityAccess } from '@/lib/access'
 
 /**
  * Deletes a charity and everything that belongs to it: uploads, claims, donations and status history
  * (the foreign keys cascade). The response says how much was removed.
  */
-export const DELETE = withAuth<{ id: string }>(async (_req, { params }) => {
+export const DELETE = withAuth<{ id: string }>(async (req, { params }) => {
+  await requireAdmin(req) // only BoostAid's admin can remove a charity
   const { id } = await params
   if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
@@ -50,6 +52,7 @@ export const DELETE = withAuth<{ id: string }>(async (_req, { params }) => {
 export const PATCH = withAuth<{ id: string }>(async (req, { params }) => {
   const { id } = await params
   if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  await requireCharityAccess(req, id) // the admin, or the charity's own login
   const body = await req.json().catch(() => null)
   const email = String(body?.contactEmail ?? '').trim().toLowerCase()
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new RangeError('Enter a valid email address')

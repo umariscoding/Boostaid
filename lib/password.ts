@@ -47,3 +47,11 @@ export function passwordProblem(password: string, email?: string): string | null
 export function generatePassword(): string {
   return randomBytes(15).toString('base64url')
 }
+
+/** A temporary password the admin can read out or send: 12 letters and digits in three groups, nothing that can be misread (no 0/O, 1/l/I). */
+export function generateTempPassword(): string {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789'
+  const pick = () => alphabet[randomBytes(1)[0] % alphabet.length]
+  const group = () => Array.from({ length: 4 }, pick).join('')
+  return `${group()}-${group()}-${group()}`
+}

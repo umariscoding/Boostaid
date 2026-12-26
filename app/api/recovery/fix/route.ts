@@ -7,7 +7,7 @@ import { requireCharity } from '@/lib/gasds-db'
 export const POST = withAuth(async (req) => {
   const body = await req.json().catch(() => null)
   if (!body || typeof body.rowId !== 'string' || !UUID_RE.test(body.rowId)) throw new RangeError('Invalid body')
-  const charityId = await requireCharity(body.charityId)
+  const charityId = await requireCharity(body.charityId, req)
   const s = (v: unknown) => (typeof v === 'string' ? v.slice(0, 200) : '')
   await fixByHand(charityId, body.rowId, { title: s(body.title), first: s(body.first), last: s(body.last), house: s(body.house), postcode: s(body.postcode) })
   return NextResponse.json({ success: true })

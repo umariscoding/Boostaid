@@ -11,7 +11,7 @@ const isKeep = (v: unknown): v is { column: string | null; valuesToKeep: string[
 
 /** The matching this charity saved for a file layout, or null. */
 export const GET = withAuth(async (req) => {
-  const charityId = await requireCharity(req.nextUrl.searchParams.get('charity'))
+  const charityId = await requireCharity(req.nextUrl.searchParams.get('charity'), req)
   const signature = req.nextUrl.searchParams.get('signature') ?? ''
   if (!SIG.test(signature)) throw new RangeError('Invalid layout')
   const [row] = await getDb().select().from(columnMappings).where(and(eq(columnMappings.charityId, charityId), eq(columnMappings.signature, signature)))
@@ -22,7 +22,7 @@ export const GET = withAuth(async (req) => {
 export const PUT = withAuth(async (req) => {
   const body = await req.json().catch(() => null)
   if (!body) throw new RangeError('Invalid body')
-  const charityId = await requireCharity(body.charityId)
+  const charityId = await requireCharity(body.charityId, req)
   if (typeof body.signature !== 'string' || !SIG.test(body.signature)) throw new RangeError('Invalid layout')
   const m = body.mapping
   const mappingOk =

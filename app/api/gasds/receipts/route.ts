@@ -57,7 +57,7 @@ function cleanBanking(x: unknown): BankingFile[] {
 export const POST = withAuth(async (req) => {
   const body = await req.json().catch(() => null)
   if (!body || !Array.isArray(body.receipts)) throw new RangeError('Invalid body')
-  const charityId = await requireCharity(body.charityId)
+  const charityId = await requireCharity(body.charityId, req)
   if (body.receipts.length > 20000) throw new RangeError('Too many receipts in one upload. Please upload them in parts.')
   const uploaded = body.receipts.map(cleanReceipt)
   const banking = cleanBanking(body.banking)

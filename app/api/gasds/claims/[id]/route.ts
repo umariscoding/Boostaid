@@ -2,12 +2,14 @@ import { NextResponse } from 'next/server'
 import { asc, eq } from 'drizzle-orm'
 import { charities, gasdsClaims, gasdsReceipts, getDb } from '@/lib/db'
 import { UUID_RE, withAuth } from '@/lib/api'
+import { charityOfGasdsClaim, requireRecordAccess } from '@/lib/access'
 import { toClaimDto, toReceipt } from '@/lib/gasds-db'
 
 /** The evidence for one claim, for an auditor: the claim, the Gift Aid figure, and every receipt in it with its counts. */
-export const GET = withAuth<{ id: string }>(async (_req, { params }) => {
+export const GET = withAuth<{ id: string }>(async (req, { params }) => {
   const { id } = await params
   if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  await requireRecordAccess(req, charityOfGasdsClaim(id))
   const db = getDb()
   const [row] = await db
     .select({ claim: gasdsClaims, charity: charities.name })
@@ -27,6 +29,7 @@ export const GET = withAuth<{ id: string }>(async (_req, { params }) => {
 export const PATCH = withAuth<{ id: string }>(async (req, { params }) => {
   const { id } = await params
   if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  await requireRecordAccess(req, charityOfGasdsClaim(id))
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object') throw new RangeError('Invalid body')
   const paid = Number(body.receivedAmount)

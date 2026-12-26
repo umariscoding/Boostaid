@@ -12,7 +12,7 @@ import { claimedByYear, giftAidFigures, loadReceipts, requireCharity, toClaimDto
 export const POST = withAuth(async (req) => {
   const body = await req.json().catch(() => null)
   if (!body) throw new RangeError('Invalid body')
-  const charityId = await requireCharity(body.charityId)
+  const charityId = await requireCharity(body.charityId, req)
   const year = Number(body.taxYear)
   const today = new Date().toISOString().slice(0, 10)
   if (!openYears(today).includes(year) || deadlineOf(year) < today) throw new RangeError('That tax year is closed, so it can’t be claimed any more')

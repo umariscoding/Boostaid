@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { batches, charities, claimEvents, claims, donations, getDb, reviewRows } from '@/lib/db'
+import { requireCharityAccess } from '@/lib/access'
 import { applyUpload } from '@/lib/recovery-db'
 import { rowKey, type HeldBackRow } from '@/lib/recovery'
 import { UUID_RE, withAuth } from '@/lib/api'
@@ -37,6 +38,7 @@ export const POST = withAuth(async (req) => {
 
   const charityId = String(body.charityId ?? '')
   if (!UUID_RE.test(charityId)) throw new RangeError('Choose which charity this upload is for')
+  await requireCharityAccess(req, charityId)
   const [charity] = await getDb().select().from(charities).where(sql`${charities.id} = ${charityId}`)
   if (!charity) return NextResponse.json({ error: 'That charity no longer exists' }, { status: 404 })
 

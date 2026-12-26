@@ -3,7 +3,8 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { batches, charities, claims, donations, getDb } from '@/lib/db'
 import { withAuth } from '@/lib/api'
 import { toClaimDto } from '@/lib/claims'
-import { claimsOfCharity, parseCharityParam } from '@/lib/scope'
+import { claimsOfCharity } from '@/lib/scope'
+import { scopeCharity } from '@/lib/access'
 
 /** GET /api/claims?view=active|archive|all (active = pending + submitted, archive = received) */
 export const GET = withAuth(async (req) => {
@@ -11,7 +12,7 @@ export const GET = withAuth(async (req) => {
   const summaryOnly = req.nextUrl.searchParams.get('summary') === '1'
   const page = Math.max(1, Math.trunc(Number(req.nextUrl.searchParams.get('page'))) || 1)
   const pageSize = Math.min(100, Math.max(1, Math.trunc(Number(req.nextUrl.searchParams.get('pageSize'))) || 25))
-  const charityId = parseCharityParam(req.nextUrl.searchParams.get('charity'))
+  const charityId = await scopeCharity(req, req.nextUrl.searchParams.get('charity'))
   const db = getDb()
 
   const statusFilter =

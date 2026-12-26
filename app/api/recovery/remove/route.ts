@@ -14,7 +14,7 @@ const REMOVABLE = ['none', 'sent', 'reminded', 'no_response']
 export const POST = withAuth(async (req) => {
   const body = await req.json().catch(() => null)
   if (!body || !Array.isArray(body.rowIds)) throw new RangeError('Invalid body')
-  const charityId = await requireCharity(body.charityId)
+  const charityId = await requireCharity(body.charityId, req)
   const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 300) : ''
   if (!reason) throw new RangeError('Give a reason for removing it (for the audit list)')
   const ids = body.rowIds.filter((x: unknown): x is string => typeof x === 'string' && UUID_RE.test(x)).slice(0, 5000)

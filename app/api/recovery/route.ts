@@ -30,7 +30,7 @@ export interface RecoveryRowDto {
 
 /** The held-back donations of one charity (everything not yet in a claim), with the figures for the tiles. */
 export const GET = withAuth(async (req) => {
-  const charityId = await requireCharity(req.nextUrl.searchParams.get('charity'))
+  const charityId = await requireCharity(req.nextUrl.searchParams.get('charity'), req)
   const rows = await getDb()
     .select()
     .from(reviewRows)

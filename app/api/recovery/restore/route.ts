@@ -8,7 +8,7 @@ import { requireCharity } from '@/lib/gasds-db'
 export const POST = withAuth(async (req) => {
   const body = await req.json().catch(() => null)
   if (!body || typeof body.rowId !== 'string' || !UUID_RE.test(body.rowId)) throw new RangeError('Invalid body')
-  const charityId = await requireCharity(body.charityId)
+  const charityId = await requireCharity(body.charityId, req)
   const db = getDb()
   await db.transaction(async (tx) => {
     const [row] = await tx.select().from(reviewRows).where(and(eq(reviewRows.id, body.rowId), eq(reviewRows.charityId, charityId))).for('update')

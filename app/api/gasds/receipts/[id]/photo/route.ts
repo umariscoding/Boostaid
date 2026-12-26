@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { eq } from 'drizzle-orm'
 import { gasdsPhotos, gasdsReceipts, getDb } from '@/lib/db'
 import { UUID_RE, withAuth } from '@/lib/api'
+import { charityOfGasdsReceipt, requireRecordAccess } from '@/lib/access'
 
 const MAX_BYTES = 3 * 1024 * 1024
 const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
@@ -10,6 +11,7 @@ const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
 export const POST = withAuth<{ id: string }>(async (req, { params }) => {
   const { id } = await params
   if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  await requireRecordAccess(req, charityOfGasdsReceipt(id))
   const mime = (req.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
   if (!TYPES.includes(mime)) throw new RangeError('Attach a photo (JPG, PNG or WebP) or a PDF')
   const data = Buffer.from(await req.arrayBuffer())
@@ -28,9 +30,10 @@ export const POST = withAuth<{ id: string }>(async (req, { params }) => {
   return NextResponse.json({ photo: name })
 })
 
-export const GET = withAuth<{ id: string }>(async (_req, { params }) => {
+export const GET = withAuth<{ id: string }>(async (req, { params }) => {
   const { id } = await params
   if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  await requireRecordAccess(req, charityOfGasdsReceipt(id))
   const [p] = await getDb().select().from(gasdsPhotos).where(eq(gasdsPhotos.receiptId, id))
   if (!p) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return new Response(new Uint8Array(p.data), {

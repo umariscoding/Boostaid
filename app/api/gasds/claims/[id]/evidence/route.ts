@@ -2,13 +2,15 @@ import { NextResponse } from 'next/server'
 import { asc, eq, inArray } from 'drizzle-orm'
 import { charities, gasdsClaims, gasdsPhotos, gasdsReceipts, getDb } from '@/lib/db'
 import { UUID_RE, withAuth } from '@/lib/api'
+import { charityOfGasdsClaim, requireRecordAccess } from '@/lib/access'
 import { buildEvidenceZip } from '@/lib/gasds-evidence'
 import { toClaimDto, toReceipt } from '@/lib/gasds-db'
 
 /** The evidence download: the summary printout (PDF) and the table of receipts (Excel), plus any count-sheet photos. */
-export const GET = withAuth<{ id: string }>(async (_req, { params }) => {
+export const GET = withAuth<{ id: string }>(async (req, { params }) => {
   const { id } = await params
   if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  await requireRecordAccess(req, charityOfGasdsClaim(id))
   const db = getDb()
   const [row] = await db
     .select({ claim: gasdsClaims, charity: charities.name })

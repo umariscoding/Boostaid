@@ -3,14 +3,16 @@ import { asc, eq, sql } from 'drizzle-orm'
 import { batches, charities, claimEvents, claims, donations, getDb } from '@/lib/db'
 import type { ClaimStatus } from '@/lib/db'
 import { UUID_RE, withAuth } from '@/lib/api'
+import { charityOfClaim, requireRecordAccess } from '@/lib/access'
 import { toClaimDto } from '@/lib/claims'
 import { notifyClaimEvent } from '@/lib/admin-db'
 
 type Params = { id: string }
 
-export const GET = withAuth<Params>(async (_req, { params }) => {
+export const GET = withAuth<Params>(async (req, { params }) => {
   const { id } = await params
   if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  await requireRecordAccess(req, charityOfClaim(id))
   const db = getDb()
 
   const [row] = await db
@@ -60,6 +62,7 @@ const STATUSES: ClaimStatus[] = ['pending', 'submitted', 'received']
 export const PATCH = withAuth<Params>(async (req, { params }) => {
   const { id } = await params
   if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  await requireRecordAccess(req, charityOfClaim(id))
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Invalid body' }, { status: 400 })
 
@@ -125,9 +128,10 @@ export const PATCH = withAuth<Params>(async (req, { params }) => {
 })
 
 /** Only claims that are still pending can be deleted (e.g. a test upload). */
-export const DELETE = withAuth<Params>(async (_req, { params }) => {
+export const DELETE = withAuth<Params>(async (req, { params }) => {
   const { id } = await params
   if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  await requireRecordAccess(req, charityOfClaim(id))
   const db = getDb()
 
   const outcome = await db.transaction(async (tx) => {

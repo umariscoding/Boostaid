@@ -3,12 +3,14 @@ import { asc, eq } from 'drizzle-orm'
 import * as XLSX from 'xlsx'
 import { claims, donations, getDb } from '@/lib/db'
 import { UUID_RE, withAuth } from '@/lib/api'
+import { charityOfClaim, requireRecordAccess } from '@/lib/access'
 import { xlsxResponse } from '@/lib/export'
 
 /** The donations in one claim, as shown on the claim page, as an Excel file. */
-export const GET = withAuth<{ id: string }>(async (_req, { params }) => {
+export const GET = withAuth<{ id: string }>(async (req, { params }) => {
   const { id } = await params
   if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  await requireRecordAccess(req, charityOfClaim(id))
   const db = getDb()
   const [claim] = await db.select({ ref: claims.ref }).from(claims).where(eq(claims.id, id))
   if (!claim) return NextResponse.json({ error: 'Not found' }, { status: 404 })

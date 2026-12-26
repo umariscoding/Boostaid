@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { eq } from 'drizzle-orm'
 import { gasdsReceipts, getDb } from '@/lib/db'
 import { UUID_RE, withAuth } from '@/lib/api'
+import { charityOfGasdsReceipt, requireRecordAccess } from '@/lib/access'
 import { countTotal, type Count } from '@/lib/gasds'
 import { toReceipt } from '@/lib/gasds-db'
 
@@ -11,6 +12,7 @@ const whole = (v: unknown) => Math.max(0, Math.min(100000, Math.trunc(Number(v) 
 export const PATCH = withAuth<{ id: string }>(async (req, { params }) => {
   const { id } = await params
   if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  await requireRecordAccess(req, charityOfGasdsReceipt(id))
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object') throw new RangeError('Invalid body')
   const db = getDb()

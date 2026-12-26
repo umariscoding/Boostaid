@@ -17,6 +17,9 @@ export function withAuth<P = Record<string, never>>(
     try {
       return await handler(req, ctx)
     } catch (err) {
+      if (err instanceof Error && err.name === 'NotFoundError') {
+        return NextResponse.json({ error: 'Not found' }, { status: 404 })
+      }
       if (err instanceof ForbiddenError) {
         return NextResponse.json({ error: err.message }, { status: 403 })
       }
@@ -50,7 +53,7 @@ export async function requireAdmin(req: NextRequest): Promise<{ id: string; emai
 }
 
 export class ForbiddenError extends Error {
-  constructor() {
-    super('Only the BoostAid admin can do this')
+  constructor(message = 'Only the BoostAid admin can do this') {
+    super(message)
   }
 }

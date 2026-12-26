@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
+  type AnyPgColumn,
   customType,
   date,
   index,
@@ -32,6 +33,10 @@ export const users = pgTable(
     passwordHash: text('password_hash').notNull(),
     /** 'admin' is BoostAid's own owner login (admin page); everyone else is 'user'. */
     role: text('role').notNull().default('user'),
+    /** A charity login belongs to one charity and sees only that charity's data. Admins have none (they see everything). */
+    charityId: uuid('charity_id').references((): AnyPgColumn => charities.id, { onDelete: 'cascade' }),
+    /** Set when the admin creates or resets the login: the person must choose their own password on first sign-in. */
+    mustChangePassword: boolean('must_change_password').notNull().default(false),
     /** Wrong passwords in a row; after 5 the account is locked for 15 minutes. */
     failedAttempts: integer('failed_attempts').notNull().default(0),
     lockedUntil: timestamp('locked_until', { withTimezone: true }),

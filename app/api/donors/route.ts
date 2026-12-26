@@ -3,7 +3,7 @@ import { and, desc, eq, gte, inArray, lte, sql, type SQL } from 'drizzle-orm'
 import { batches, charities, claims, donations, getDb } from '@/lib/db'
 import { withAuth } from '@/lib/api'
 import { escapeLike, normalisePostcode } from '@/lib/claims'
-import { parseCharityParam } from '@/lib/scope'
+import { scopeCharity } from '@/lib/access'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -22,7 +22,7 @@ export const GET = withAuth(async (req) => {
   const from = sp.get('from') ?? ''
   const to = sp.get('to') ?? ''
   const amount = sp.get('amount') ?? ''
-  const charityId = parseCharityParam(sp.get('charity'))
+  const charityId = await scopeCharity(req, sp.get('charity'))
 
   if (from && !ISO_DATE.test(from)) throw new RangeError('Invalid "from" date')
   if (to && !ISO_DATE.test(to)) throw new RangeError('Invalid "to" date')

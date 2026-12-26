@@ -81,6 +81,12 @@ function AccountCard() {
 export default function SettingsPage() {
   const { charities, loaded, selectedId, select, refresh } = useCharity()
   const [name, setName] = useState('')
+  const admin = useAccountStore((st) => st.role) === 'admin'
+  const [contact, setContact] = useState('')
+  const [loginEmail, setLoginEmail] = useState('')
+  const [emailThem, setEmailThem] = useState(true)
+  const [creds, setCreds] = useState<Creds | null>(null) // a temporary password, shown once
+  const [loginBusy, setLoginBusy] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -103,20 +109,41 @@ export default function SettingsPage() {
     setNotice(null)
     setAdding(true)
     try {
-      const { charity } = await apiJson<{ charity: CharityInfo }>('/api/charities', {
+      const { charity, login } = await apiJson<{ charity: CharityInfo; login: { email: string; password: string; emailed: boolean } | null }>('/api/charities', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ name, contactEmail: contact, loginEmail: loginEmail || contact, emailLogin: emailThem }),
       })
       await refresh()
       // The first charity (or any new one) becomes the one you're working in
       select(charity.id)
       setName('')
+      setContact('')
+      setLoginEmail('')
+      if (login) setCreds({ charity: charity.name, ...login })
       setNotice(`Added ${charity.name}. It's now selected in the sidebar.`)
     } catch (err) {
       setError((err as Error).message)
     } finally {
       setAdding(false)
+    }
+  }
+
+  const resetLogin = async (c: CharityInfo) => {
+    setError(null)
+    setLoginBusy(c.id)
+    try {
+      const { login } = await apiJson<{ login: { email: string; password: string; emailed: boolean } }>(`/api/charities/${c.id}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: c.login?.email ?? (c.contactEmail || undefined), emailLogin: emailThem }),
+      })
+      await refresh()
+      setCreds({ charity: c.name, ...login })
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setLoginBusy(null)
     }
   }
 
@@ -152,36 +179,47 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Manage the charities you claim Gift Aid for." />
+      <PageHeader title="Settings" subtitle={admin ? 'Add charities and their logins, and see how each one is getting on.' : 'Your charity and your account.'} />
 
       <Card className="overflow-hidden">
         <div className="p-6 border-b border-line">
-          <h2 className="font-display text-2xl font-semibold text-ink">Manage charities</h2>
+          <h2 className="font-display text-2xl font-semibold text-ink">{admin ? 'Charities and their logins' : 'Your charity'}</h2>
           <p className="text-muted mt-1">
             Each upload, claim and donor belongs to one charity. Use the sidebar to switch between them or view all together.
           </p>
 
-          <form onSubmit={add} className="mt-5 flex flex-wrap items-end gap-3">
-            <div className="grow max-w-md">
-              <label className={labelClass} htmlFor="charity-name">Charity name</label>
-              <input
-                id="charity-name"
-                className={inputClass}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Example Community Trust"
-                maxLength={100}
-                autoComplete="off"
-              />
-            </div>
-            <Button type="submit" disabled={adding || !name.trim()}>
-              {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-              Add charity
-            </Button>
-          </form>
+          {admin && (
+            <form onSubmit={add} className="mt-5 space-y-4">
+              <div className="grid gap-3 md:grid-cols-3">
+                <div>
+                  <label className={labelClass} htmlFor="charity-name">Charity name</label>
+                  <input id="charity-name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Example Community Trust" maxLength={100} autoComplete="off" />
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="charity-contact">Charity email</label>
+                  <input id="charity-contact" type="email" className={inputClass} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="info@charity.org" maxLength={200} autoComplete="off" />
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="charity-login">Login email <span className="font-normal text-muted">(if different)</span></label>
+                  <input id="charity-login" type="email" className={inputClass} value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder={contact || 'same as the charity email'} maxLength={200} autoComplete="off" />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-4">
+                <Button type="submit" disabled={adding || !name.trim()}>
+                  {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                  Add charity{contact || loginEmail ? ' and create login' : ''}
+                </Button>
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                  <input type="checkbox" className="h-4 w-4" checked={emailThem} onChange={(e) => setEmailThem(e.target.checked)} /> Email them their login
+                </label>
+              </div>
+              <p className="text-sm text-muted">The login gets a temporary password. You’ll see it once, and they must choose their own when they first sign in. Each charity login only ever sees its own charity.</p>
+            </form>
+          )}
 
           {error && <div className="mt-4 rounded-xl border border-bad/20 bg-bad-soft px-4 py-3 text-sm text-bad">{error}</div>}
           {notice && <div className="mt-4 rounded-xl border border-good/20 bg-good-soft px-4 py-3 text-sm text-good">{notice}</div>}
+          {creds && <CredentialsPanel creds={creds} onClose={() => setCreds(null)} />}
         </div>
 
         {!loaded ? (
@@ -208,6 +246,7 @@ export default function SettingsPage() {
                 <tr className="border-b border-line">
                   <th className={th}>Charity</th>
                   <th className={th}>Contact email</th>
+                  {admin && <th className={th}>Login</th>}
                   <th className={thr}>Claims</th>
                   <th className={thr}>Donations</th>
                   <th className={thr}>Donated</th>
@@ -218,16 +257,33 @@ export default function SettingsPage() {
               <tbody>
                 {charities.map((c) => (
                   <tr key={c.id} className="border-b border-line-soft last:border-0">
-                    <td className={`${td} text-ink`}>{c.name}</td>
+                    <td className={`${td} min-w-[150px] font-medium text-ink`}>{c.name}</td>
                     <td className={td}><ContactEmail charity={c} onSaved={refresh} /></td>
+                    {admin && (
+                      <td className={td}>
+                        {c.login ? (
+                          <div className="text-sm">
+                            <div className="text-ink">{c.login.email}</div>
+                            <div className={c.login.lastLoginAt ? 'text-muted' : 'text-warn'}>{c.login.lastLoginAt ? `Last signed in ${fmtDay(c.login.lastLoginAt)}` : 'Not signed in yet'}{c.login.mustChangePassword && c.login.lastLoginAt ? ' · still on the temporary password' : ''}</div>
+                          </div>
+                        ) : (
+                          <span className="text-sm text-muted">No login yet</span>
+                        )}
+                        <Button size="sm" variant="outline" className="mt-1.5" disabled={loginBusy === c.id || (!c.login && !c.contactEmail)} title={!c.login && !c.contactEmail ? 'Add the charity email first' : undefined} onClick={() => resetLogin(c)}>
+                          {loginBusy === c.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />} {c.login ? 'Reset login' : 'Create login'}
+                        </Button>
+                      </td>
+                    )}
                     <td className={`${tdr} text-ink`}>{c.claimCount.toLocaleString()}</td>
                     <td className={`${tdr} text-ink`}>{c.donationCount.toLocaleString()}</td>
                     <td className={`${tdr} text-ink`}>{gbp(c.donated)}</td>
                     <td className={`${td} text-ink whitespace-nowrap`}>{fmtDay(c.createdAt)}</td>
                     <td className={`${td} text-right`}>
-                      <Button variant="danger" size="sm" onClick={() => openDelete(c)}>
-                        <Trash2 className="w-4 h-4" /> Delete
-                      </Button>
+                      {admin && (
+                        <Button variant="danger" size="sm" onClick={() => openDelete(c)}>
+                          <Trash2 className="w-4 h-4" /> Delete
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -315,7 +371,7 @@ function ContactEmail({ charity, onSaved }: { charity: CharityInfo; onSaved: () 
     <div>
       <input
         aria-label={`Contact email for ${charity.name}`}
-        className={`${inputClass} h-10 min-w-[220px]`}
+        className={`${inputClass} h-10 min-w-[190px]`}
         type="email"
         value={value}
         placeholder="e.g. info@charity.org"
@@ -324,6 +380,31 @@ function ContactEmail({ charity, onSaved }: { charity: CharityInfo; onSaved: () 
         maxLength={200}
       />
       {state !== 'idle' && <div className={`mt-1 text-xs ${state === 'saved' || state === 'saving' ? 'text-muted' : 'text-bad'}`}>{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state}</div>}
+    </div>
+  )
+}
+
+interface Creds { charity: string; email: string; password: string; emailed: boolean }
+
+/** A new or reset login. The temporary password is shown once, here: only a hash is kept. */
+function CredentialsPanel({ creds, onClose }: { creds: Creds; onClose: () => void }) {
+  const [copied, setCopied] = useState(false)
+  const text = `BoostAid login for ${creds.charity}\nEmail: ${creds.email}\nTemporary password: ${creds.password}\nSign in at ${typeof window !== 'undefined' ? window.location.origin : ''}/login`
+  return (
+    <div className="mt-4 rounded-2xl border border-brand/30 bg-brand-soft/50 p-5">
+      <div className="font-display text-lg font-semibold text-ink">Login for {creds.charity}</div>
+      <dl className="mt-3 grid max-w-lg grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-base">
+        <dt className="text-muted">Email</dt><dd className="font-semibold text-ink">{creds.email}</dd>
+        <dt className="text-muted">Temporary password</dt><dd className="font-mono font-semibold tracking-wide text-ink">{creds.password}</dd>
+      </dl>
+      <p className="mt-3 text-sm text-ink">
+        {creds.emailed ? 'We emailed these details to them. ' : 'It has not been emailed (no email service connected, or you chose not to). '}
+        This is the only time you’ll see the password. They’ll be asked to choose their own when they first sign in.
+      </p>
+      <div className="mt-3 flex gap-3">
+        <Button size="sm" variant="dark" onClick={() => navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) }, () => {})}>{copied ? 'Copied' : 'Copy login details'}</Button>
+        <Button size="sm" variant="outline" onClick={onClose}>Done</Button>
+      </div>
     </div>
   )
 }

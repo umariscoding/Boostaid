@@ -9,6 +9,8 @@ export interface CharityInfo {
   name: string
   /** Replies to donor emails go here, and BoostAid's invoices are sent here. */
   contactEmail: string
+  /** Admin only: this charity's login (who, and whether they have signed in yet). */
+  login?: { email: string; lastLoginAt: string | null; mustChangePassword: boolean } | null
   createdAt: string
   claimCount: number
   donationCount: number
@@ -45,7 +47,8 @@ export const useCharityStore = create<CharityStore>((set, get) => ({
     // A selection that no longer exists (e.g. the charity was just deleted) falls back to "all"
     set((s) => ({
       charities,
-      selectedId: s.selectedId !== 'all' && !charities.some((c) => c.id === s.selectedId) ? 'all' : s.selectedId,
+      // A charity login sees exactly one charity: it is always the one selected
+      selectedId: charities.length === 1 ? charities[0].id : s.selectedId !== 'all' && !charities.some((c) => c.id === s.selectedId) ? 'all' : s.selectedId,
       allModeTargetId: charities.some((c) => c.id === s.allModeTargetId) ? s.allModeTargetId : '',
     }))
     return charities

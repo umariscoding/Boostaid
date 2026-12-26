@@ -22,6 +22,6 @@ export const POST = withAuth(async (req) => {
   if (problem) throw new RangeError(problem)
   if (next === current) throw new RangeError('Choose a different password from the current one')
 
-  await db.update(users).set({ passwordHash: await hashPassword(next), failedAttempts: 0, lockedUntil: null }).where(eq(users.id, user.id))
+  await db.update(users).set({ passwordHash: await hashPassword(next), failedAttempts: 0, lockedUntil: null, mustChangePassword: false }).where(eq(users.id, user.id))
   return NextResponse.json({ success: true })
 })

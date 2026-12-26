@@ -8,7 +8,7 @@ import { requireCharity } from '@/lib/gasds-db'
 export const PUT = withAuth(async (req) => {
   const body = await req.json().catch(() => null)
   if (!body) throw new RangeError('Invalid body')
-  const charityId = await requireCharity(body.charityId)
+  const charityId = await requireCharity(body.charityId, req)
   const year = Number(body.taxYear)
   if (!openYears(new Date().toISOString().slice(0, 10)).includes(year)) throw new RangeError('That tax year is closed')
   const amount = Number(body.giftAidElsewhere || 0)

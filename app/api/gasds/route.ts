@@ -7,7 +7,7 @@ import { claimedByYear, giftAidFigures, loadReceipts, requireCharity, toClaimDto
 
 /** Everything the Small donations page needs for one charity: receipts of the open tax years, saved claims, Gift Aid figures. */
 export const GET = withAuth(async (req) => {
-  const charityId = await requireCharity(req.nextUrl.searchParams.get('charity'))
+  const charityId = await requireCharity(req.nextUrl.searchParams.get('charity'), req)
   const today = new Date().toISOString().slice(0, 10)
   const years = openYears(today)
   const [receipts, claimRows, giftAid] = await Promise.all([

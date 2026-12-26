@@ -29,11 +29,16 @@ async function logout() {
 
 function CharityPicker() {
   const { charities, loaded, selectedId, select } = useCharity()
+  const role = useAccountStore((st) => st.role)
+  const accountLoaded = useAccountStore((st) => st.loaded)
   return (
     <div className="px-5 pb-3">
       <div className="text-sm text-side-muted mb-1.5">Charity</div>
-      {!loaded ? (
+      {!loaded || !accountLoaded ? (
         <Skeleton className="h-11 w-full rounded-xl bg-side-active" />
+      ) : role !== 'admin' && charities.length === 1 ? (
+        // A charity login only ever has its own charity: no switcher
+        <div className="flex h-11 items-center rounded-xl bg-side-active px-4 text-base font-medium text-white">{charities[0].name}</div>
       ) : charities.length === 0 ? (
         <Link
           href="/settings"

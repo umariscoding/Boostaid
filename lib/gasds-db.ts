@@ -1,4 +1,6 @@
+import type { NextRequest } from 'next/server'
 import { and, eq, inArray, sql } from 'drizzle-orm'
+import { requireCharityAccess } from '@/lib/access'
 import { charities, gasdsClaims, gasdsReceipts, gasdsYears, getDb } from '@/lib/db'
 import { UUID_RE } from '@/lib/api'
 import { taxYearRange, type Count, type GReceipt } from '@/lib/gasds'
@@ -56,8 +58,9 @@ export const toClaimDto = (c: ClaimRow): GasdsClaimDto => ({
 })
 
 /** The charity id from a request, checked to exist. */
-export async function requireCharity(id: unknown): Promise<string> {
+export async function requireCharity(id: unknown, req: NextRequest): Promise<string> {
   if (typeof id !== 'string' || !UUID_RE.test(id)) throw new RangeError('Choose a charity first')
+  await requireCharityAccess(req, id)
   const [c] = await getDb().select({ id: charities.id }).from(charities).where(eq(charities.id, id))
   if (!c) throw new RangeError('That charity no longer exists')
   return c.id
