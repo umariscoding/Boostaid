@@ -2,8 +2,11 @@ import { and, eq, sql } from 'drizzle-orm'
 import { adminNotifications, charities, claims, donations, getDb, users } from '@/lib/db'
 import { giftAidOn } from '@/lib/claims'
 import { feeFigures } from '@/lib/fees'
-import { esc, sendMail } from '@/lib/email'
+import { appBase, sendMail } from '@/lib/email'
+import { button, para, renderEmail } from '@/lib/email-template'
 
+const HEADINGS: Record<string, string> = { submitted: 'A claim was submitted', received: 'A claim was paid by HMRC', invoice_sent: 'Invoice sent', invoice_paid: 'Invoice paid' }
+const escHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const gbp = (n: number) => '£' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /** Everyone with the admin role (BoostAid's owner). Notifications are emailed to them as well as shown on the admin page. */
@@ -23,7 +26,13 @@ export async function addNotification(n: { type: string; charityId: string | nul
         fromName: 'BoostAid',
         subject: n.text.length > 90 ? n.text.slice(0, 87) + '...' : n.text,
         text: n.text,
-        html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#17152B"><p>${esc(n.text)}</p></div>`,
+        html: renderEmail({
+          brand: 'BoostAid',
+          preheader: n.text,
+          heading: HEADINGS[n.type] ?? 'BoostAid update',
+          body: para(escHtml(n.text)) + button('Open BoostAid admin', `${appBase()}/admin`),
+          footer: 'You get this because you are a BoostAid admin.',
+        }),
       })
     }
   } catch (e) {

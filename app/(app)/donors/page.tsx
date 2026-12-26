@@ -176,7 +176,7 @@ export default function DonorsPage() {
         )}
       </div>
 
-      {error && <div className="mt-6 rounded-xl border border-bad/20 bg-bad-soft px-4 py-3 text-sm text-bad">{error}</div>}
+      {error && <div className="rounded-xl border border-bad/20 bg-bad-soft px-4 py-3 text-sm text-bad">{error}</div>}
 
       <div className="mt-8 mb-2 flex flex-wrap items-center justify-end gap-x-5 gap-y-1 text-sm text-muted">
         <span>Claims:</span>
@@ -215,7 +215,7 @@ export default function DonorsPage() {
             </p>
           </div>
         ) : (
-          <div className={`overflow-x-auto transition-opacity ${loading ? 'opacity-50 pointer-events-none' : ''}`} aria-busy={loading}>
+          <div role="region" aria-label="Donors" tabIndex={0} className={`overflow-x-auto transition-opacity ${loading ? 'opacity-50 pointer-events-none' : ''}`} aria-busy={loading}>
             <table className="w-full min-w-[1000px] table-fixed text-base">
               <colgroup>
                 <col className="w-12" />

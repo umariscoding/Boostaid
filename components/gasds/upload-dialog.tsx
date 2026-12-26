@@ -1,9 +1,10 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Download, FileUp, Loader2 } from 'lucide-react'
+import { Check, Download, FileUp, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
+import { StatusIcon } from '@/components/ui/status-icon'
 import { apiJson, gbp } from '@/components/claims/shared'
 import { readGasdsFiles, type ReadResult } from '@/lib/gasds-read'
 import { p, previewUpload, showNo, taxYearLabel, topUpOf, ukDate, who, type GReceipt, type UploadOutcome } from '@/lib/gasds'
@@ -16,7 +17,6 @@ export interface UploadContext {
   giftAidByYear: Record<number, number>
 }
 
-const ICON = { in: '✅', wait: '⏳', out: '❌' } as const
 const COLOUR = { in: 'text-good', wait: 'text-warn', out: 'text-muted' } as const
 
 /** Step 1: choose the files, see what would happen to every receipt, then upload. */
@@ -125,7 +125,7 @@ function UploadForm({ ctx, onClose, onDone }: { ctx: UploadContext; onClose: () 
         <span className="mt-4 inline-flex h-11 items-center rounded-full bg-ink px-6 text-sm font-medium text-white">{names.length ? 'Choose other files' : 'Choose files'}</span>
         <input id="gasds-files" type="file" multiple accept=".csv,.xlsx,.xls,text/csv" onChange={(e) => { pick(e.target.files); e.target.value = '' }} className="sr-only" />
       </label>
-      {names.length > 0 && <ul className="space-y-0.5 text-sm text-muted">{names.map((n) => <li key={n} className="truncate">✓ {n}</li>)}</ul>}
+      {names.length > 0 && <ul className="space-y-0.5 text-sm text-muted">{names.map((n) => <li key={n} className="flex items-center gap-1.5 truncate"><Check aria-hidden className="h-3.5 w-3.5 shrink-0 text-good" />{n}</li>)}</ul>}
       <p className="text-sm text-muted">
         Your receipt book exports (receipt list and banking), or the BoostAid template. They are read on this computer first, so you can check them before anything is saved.
       </p>
@@ -147,9 +147,9 @@ function UploadForm({ ctx, onClose, onDone }: { ctx: UploadContext; onClose: () 
             )}
           </div>
           <div className="flex flex-wrap gap-2 text-sm font-semibold">
-            <span className="rounded-full bg-good-soft px-3 py-1.5 text-good">✅ {tally.inN} included</span>
-            <span className="rounded-full bg-warn-soft px-3 py-1.5 text-warn">⏳ {tally.wait} waiting for the bank</span>
-            <span className="rounded-full bg-wash px-3 py-1.5 text-muted">❌ {tally.out} not included</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-good-soft px-3 py-1.5 text-good"><StatusIcon group="in" />{tally.inN} included</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-warn-soft px-3 py-1.5 text-warn"><StatusIcon group="wait" />{tally.wait} waiting for the bank</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-wash px-3 py-1.5 text-muted"><StatusIcon group="out" />{tally.out} not included</span>
             {tally.seen > 0 && <span className="rounded-full bg-wash px-3 py-1.5 text-muted">{tally.seen} seen before</span>}
           </div>
           {tally.out > 0 && (
@@ -173,7 +173,7 @@ function UploadForm({ ctx, onClose, onDone }: { ctx: UploadContext; onClose: () 
 
           <details className="rounded-xl border border-line">
             <summary className="cursor-pointer px-4 py-3 font-semibold text-ink">See every receipt ({outcomes.length})</summary>
-            <div className="max-h-80 overflow-auto">
+            <div role="region" aria-label="Every receipt in the upload" tabIndex={0} className="max-h-80 overflow-auto">
               <table className="w-full min-w-[600px] text-sm">
                 <thead className="sticky top-0 bg-white text-left text-muted">
                   <tr><th className="px-4 py-2 font-medium">Receipt</th><th className="px-4 py-2 font-medium">Date</th><th className="px-4 py-2 font-medium">From</th><th className="px-4 py-2 text-right font-medium">Amount</th><th className="px-4 py-2 font-medium">Included?</th></tr>
@@ -185,7 +185,7 @@ function UploadForm({ ctx, onClose, onDone }: { ctx: UploadContext; onClose: () 
                       <td className="px-4 py-2 whitespace-nowrap">{ukDate(o.receipt.date)}</td>
                       <td className="px-4 py-2">{who(o.receipt)}{!o.receipt.gift && <div className="text-xs text-muted">collection</div>}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{gbp(o.receipt.amount)}</td>
-                      <td className={`px-4 py-2 font-semibold ${COLOUR[o.status.group]}`}>{ICON[o.status.group]} {o.status.label}{o.status.reason && <div className="text-xs font-normal text-muted">{o.status.reason}</div>}</td>
+                      <td className={`px-4 py-2 font-semibold ${COLOUR[o.status.group]}`}><span className="inline-flex items-center gap-1.5"><StatusIcon group={o.status.group} />{o.status.label}</span>{o.status.reason && <div className="text-xs font-normal text-muted">{o.status.reason}</div>}</td>
                     </tr>
                   ))}
                 </tbody>

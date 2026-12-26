@@ -21,7 +21,7 @@ export const Select = React.forwardRef<
   HTMLSelectElement,
   React.SelectHTMLAttributes<HTMLSelectElement> & { variant?: Variant; wrapperClassName?: string }
 >(({ variant = 'light', className, wrapperClassName, children, ...props }, ref) => (
-  <div className={cn('relative', variant === 'dark' ? 'block' : 'inline-block', wrapperClassName)}>
+  <div className={cn('relative', variant === 'dark' ? 'block' : 'inline-block', variant === 'compact' && 'min-w-[5.5rem]', wrapperClassName)}>
     <select
       ref={ref}
       className={cn(

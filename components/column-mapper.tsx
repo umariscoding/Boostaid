@@ -362,7 +362,7 @@ function ColumnMapper({ detectedColumns, sampleData, onMappingComplete }: Column
           <span className="font-display text-lg font-semibold text-ink">Your data</span>
           <span className="text-sm text-muted">{detectedColumns.length} columns, first 10 rows</span>
         </div>
-        <div className="overflow-x-auto">
+        <div role="region" aria-label="Your data" tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-line">

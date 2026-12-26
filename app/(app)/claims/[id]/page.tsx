@@ -131,11 +131,11 @@ export default function ClaimDetailPage({ params }: { params: Promise<{ id: stri
 
   return (
     <>
-      <Link href="/claims" className="inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-ink mb-5">
+      <Link href="/claims" className="inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-ink -mb-2">
         <ArrowLeft className="w-4 h-4" /> All claims
       </Link>
 
-      {error && <div className="mb-4 rounded-xl border border-bad/20 bg-bad-soft px-4 py-3 text-sm text-bad">{error}</div>}
+      {error && <div className="rounded-xl border border-bad/20 bg-bad-soft px-4 py-3 text-sm text-bad">{error}</div>}
 
       {(ready || !error) && (
         <div className="space-y-6" aria-busy={!ready}>
@@ -230,7 +230,7 @@ export default function ClaimDetailPage({ params }: { params: Promise<{ id: stri
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <Card className="p-6 lg:col-span-2 space-y-4">
-              <h3 className="font-display text-xl font-semibold text-ink">Details</h3>
+              <h2 className="font-display text-xl font-semibold text-ink">Details</h2>
               <div>
                 <label className={labelClass} htmlFor="hmrc">HMRC reference</label>
                 <input id="hmrc" className={inputClass} value={hmrcRef} onChange={(e) => setHmrcRef(e.target.value)} disabled={!ready} placeholder="The reference HMRC gave when the claim was submitted" maxLength={100} />
@@ -245,7 +245,7 @@ export default function ClaimDetailPage({ params }: { params: Promise<{ id: stri
             </Card>
 
             <Card className="p-6">
-              <h3 className="font-display text-xl font-semibold text-ink mb-4">History</h3>
+              <h2 className="font-display text-xl font-semibold text-ink mb-4">History</h2>
               {claim ? (
                 <ol className="space-y-4">
                   {[...events].reverse().map((e) => (
@@ -279,13 +279,13 @@ export default function ClaimDetailPage({ params }: { params: Promise<{ id: stri
 
           <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 p-5 border-b border-line">
-              <h3 className="font-display text-xl font-semibold text-ink">Donations in this claim</h3>
+              <h2 className="font-display text-xl font-semibold text-ink">Donations in this claim</h2>
               <input className={`${inputClass} max-w-xs`} placeholder="Filter by name, address, postcode" value={filter} disabled={!ready} onChange={(e) => { setFilter(e.target.value); setPage(1) }} />
             </div>
             {claim ? (
               <>
-                <div className="overflow-auto">
-                  <table className="w-full text-base">
+                <div role="region" aria-label="Donations in this claim" tabIndex={0} className="overflow-auto">
+                  <table className="w-full min-w-[640px] whitespace-nowrap text-base">
                     <thead className="sticky top-0 bg-white">
                       <tr className="border-b border-line">
                         <th className={th}>Donor</th>

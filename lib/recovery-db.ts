@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm'
 import { charities, getDb, recoveryLog, recoveryRequests, reviewRows } from '@/lib/db'
-import { emailConfigured, esc, sendMail } from '@/lib/email'
+import { emailConfigured, sendMail } from '@/lib/email'
+import { button, esc, facts, para, renderEmail } from '@/lib/email-template'
 import {
   LINK_VALID_DAYS,
   NO_RESPONSE_AFTER_DAYS,
@@ -34,24 +35,37 @@ export function donorEmail(p: {
 }) {
   const total = p.rows.reduce((s, r) => s + Number(r.amount), 0)
   const one = p.rows.length === 1
+  const word = one ? 'donation' : 'donations'
   const subject = `${p.reminder ? 'Reminder: ' : ''}Help us claim Gift Aid on your ${one ? gbp(total) + ' donation' : p.rows.length + ' donations'}`
-  const lines = p.rows.map((r) => `${gbp(Number(r.amount))} on ${ukDate(r.donationDate)}`)
   const hi = p.firstName ? `Dear ${p.firstName},` : 'Hello,'
+  const lines = p.rows.map((r) => `${gbp(Number(r.amount))} on ${ukDate(r.donationDate)}`)
+  const intro = p.reminder
+    ? `A quick reminder: we still need one detail to claim Gift Aid on your ${word} to <b>${esc(p.charity)}</b>.`
+    : `Thank you for your ${word} to <b>${esc(p.charity)}</b>. You ticked Gift Aid, so HMRC adds money to ${one ? 'it' : 'them'} at no cost to you.`
+  const parts = {
+    brand: p.charity,
+    preheader: `HMRC adds ${gbp(giftAidOn(total))} to your ${word}. It takes under a minute to confirm.`,
+    heading: p.reminder ? 'Still need your Gift Aid details' : 'Help us claim Gift Aid on your donation',
+    body:
+      para(esc(hi)) +
+      para(intro) +
+      facts([
+        ...p.rows.map((r) => ({ label: ukDate(r.donationDate) || 'Donation', value: gbp(Number(r.amount)) })),
+        { label: 'Gift Aid HMRC adds', value: gbp(giftAidOn(total)), strong: true },
+      ]) +
+      para('We’re missing a detail HMRC needs, usually your postcode or house number. It takes under a minute to confirm:') +
+      button('Confirm my details', p.link),
+    footer:
+      `Sent by BoostAid on behalf of ${esc(p.charity)}. This is a one-off email about your ${word}, not marketing. The link works once and expires after ${LINK_VALID_DAYS} days.` +
+      (p.contactEmail ? ` Questions? Reply to this email or write to <a href="mailto:${esc(p.contactEmail)}" style="color:#4C1D95">${esc(p.contactEmail)}</a>.` : ''),
+  }
   const text =
-    `${hi}\n\nThank you for your ${one ? 'donation' : 'donations'} to ${p.charity}: ${lines.join('; ')}. You ticked Gift Aid, so HMRC adds ${gbp(giftAidOn(total))} at no cost to you.\n\n` +
-    `We're missing a detail HMRC needs. It takes under a minute to confirm:\n${p.link}\n\n` +
-    `This is a one-off email about your ${one ? 'donation' : 'donations'}, not marketing. The link works once and expires after ${LINK_VALID_DAYS} days.` +
+    `${hi}\n\n${p.reminder ? `A quick reminder: we still need one detail to claim Gift Aid on your ${word} to ${p.charity}.` : `Thank you for your ${word} to ${p.charity}. You ticked Gift Aid, so HMRC adds money to ${one ? 'it' : 'them'} at no cost to you.`}\n\n` +
+    `${lines.join('\n')}\nGift Aid HMRC adds: ${gbp(giftAidOn(total))}\n\n` +
+    `We're missing a detail HMRC needs (usually your postcode or house number). It takes under a minute to confirm:\n${p.link}\n\n` +
+    `This is a one-off email about your ${word}, not marketing. The link works once and expires after ${LINK_VALID_DAYS} days.` +
     (p.contactEmail ? `\nQuestions? Reply to this email or write to ${p.contactEmail}.` : '')
-  const html =
-    `<div style="font-family:Arial,sans-serif;font-size:15px;color:#17152B;max-width:560px"><p>${esc(hi)}</p>` +
-    `<p>Thank you for your ${one ? 'donation' : 'donations'} to <b>${esc(p.charity)}</b>:</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` +
-    `<p>You ticked Gift Aid, so HMRC adds <b>${gbp(giftAidOn(total))}</b> at no cost to you.</p>` +
-    `<p>We're missing a detail HMRC needs. It takes under a minute to confirm:</p>` +
-    `<p><a href="${esc(p.link)}" style="display:inline-block;background:#4C1D95;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold">Confirm my details</a></p>` +
-    `<p style="font-size:13px;color:#5B5874">This is a one-off email about your ${one ? 'donation' : 'donations'}, not marketing. The link works once and expires after ${LINK_VALID_DAYS} days.` +
-    (p.contactEmail ? ` Questions? Reply to this email or write to ${esc(p.contactEmail)}.` : '') +
-    `</p></div>`
-  return { subject, text, html }
+  return { subject, text, html: renderEmail(parts), preview: renderEmail(parts, { document: false }) }
 }
 
 export const confirmUrl = (base: string, code: string) => `${base}/confirm/${code}`
@@ -127,7 +141,8 @@ export async function previewRecoveryEmail(charityId: string, rowIds: string[], 
     replyTo: charity.contactEmail,
     to: email,
     subject: mail.subject,
-    html: mail.html,
+    // The in-app preview shows just the card (the email that is sent is the complete document)
+    html: mail.preview,
     emailConfigured: emailConfigured(),
   }
 }

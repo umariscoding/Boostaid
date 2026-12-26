@@ -16,7 +16,7 @@ export default function RecoveredBanner({ charityId, refreshKey = 0 }: { charity
   }, [charityId, refreshKey])
   if (!t || t.count === 0) return null
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-good-line bg-good-soft px-6 py-5 text-good">
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-good-line bg-good-soft px-6 py-5 text-good">
       <div>
         <div className="font-display text-2xl font-bold tabular-nums">{gbp(t.giftAid)} recovered and waiting</div>
         <div>{t.count} donation{t.count === 1 ? '' : 's'} fixed by donors. Add {t.count === 1 ? 'it' : 'them'} to your next claim?</div>

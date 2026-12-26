@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Loader2 } from 'lucide-react'
+import { Check, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, PageHeader, inputClass, th, thr, td, tdr } from '@/components/ui/primitives'
 import { Skeleton } from '@/components/ui/skeleton'
+import { StatusIcon } from '@/components/ui/status-icon'
 import { Pagination } from '@/components/ui/pagination'
 import NoCharityNotice from '@/components/charity/no-charity-notice'
 import ReceivedDialog from '@/components/claims/received-dialog'
@@ -37,7 +38,6 @@ interface PageData {
   giftAid: Record<number, { boostaid: number; elsewhere: number }>
 }
 
-const ICON = { in: '✅', wait: '⏳', out: '❌' } as const
 const COLOUR = { in: 'text-good', wait: 'text-warn', out: 'text-muted' } as const
 
 const stepCls = (s: string) => (s === 'now' ? 'border-2 border-brand' : s === 'later' ? 'border-line opacity-60' : 'border-line')
@@ -46,7 +46,7 @@ function Step({ n, state, title, children }: { n: number; state: string; title: 
   return (
   <section className={`grid grid-cols-[40px_1fr] gap-x-4 rounded-2xl border bg-white p-5 ${stepCls(state)}`}>
     <span aria-hidden className={`row-span-2 grid h-10 w-10 place-items-center rounded-full font-display font-bold ${badgeCls(state)}`}>{state === 'done' ? '✓' : n}</span>
-    <h3 className="pt-1.5 font-display text-lg font-semibold text-ink">{state === 'done' && <span className="sr-only">Done: </span>}{title}</h3>
+    <h2 className="pt-1.5 font-display text-lg font-semibold text-ink">{state === 'done' && <span className="sr-only">Done: </span>}{title}</h2>
     <div className="mt-2 space-y-3 text-base text-ink">{children}</div>
   </section>
   )
@@ -264,7 +264,7 @@ export default function SmallDonationsPage() {
   return (
     <>
       {header}
-      <div className="mt-6 space-y-5">
+      <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Tax year">
         <span className="text-sm text-muted">Tax year</span>
         {d.years.map((yr) => (
@@ -273,7 +273,7 @@ export default function SmallDonationsPage() {
             type="button"
             aria-pressed={yr === y}
             onClick={() => { setYear(yr); setPage(1) }}
-            className={`h-9 cursor-pointer rounded-full border px-4 text-sm font-semibold ${yr === y ? 'border-side bg-side text-white' : 'border-line-strong bg-white text-ink hover:bg-wash'}`}
+            className={`h-10 cursor-pointer rounded-full border px-4 text-sm font-semibold md:h-9 ${yr === y ? 'border-side bg-side text-white' : 'border-line-strong bg-white text-ink hover:bg-wash'}`}
           >
             {taxYearLabel(yr)}
           </button>
@@ -284,7 +284,7 @@ export default function SmallDonationsPage() {
       <section aria-live="polite" className={`rounded-2xl border px-6 py-5 ${full || hasWork ? 'border-good-line bg-good-soft text-good' : 'border-line bg-white text-ink'}`}>
         {full ? (
           <>
-            <div>✓ Limit reached for {taxYearLabel(y)}</div>
+            <div className="inline-flex items-center gap-1.5"><Check aria-hidden className="h-4 w-4" />Limit reached for {taxYearLabel(y)}</div>
             <div className="font-display text-4xl font-bold tabular-nums">{gbp(topUpOf(a.claimed))} claimed</div>
             <div>That is the most HMRC pays for one year. Anything else from this year can’t be added.</div>
           </>
@@ -314,9 +314,9 @@ export default function SmallDonationsPage() {
             {receipts.length ? (
               <>
                 <div className="flex flex-wrap gap-2 text-sm font-semibold">
-                  <span className="rounded-full bg-good-soft px-3 py-1.5 text-good">✅ {inN} included</span>
-                  <span className="rounded-full bg-warn-soft px-3 py-1.5 text-warn">⏳ {waitN} waiting for the bank</span>
-                  <span className="rounded-full bg-wash px-3 py-1.5 text-muted">❌ {outN} not included</span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-good-soft px-3 py-1.5 text-good"><StatusIcon group="in" className="text-good" />{inN} included</span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-warn-soft px-3 py-1.5 text-warn"><StatusIcon group="wait" className="text-warn" />{waitN} waiting for the bank</span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-wash px-3 py-1.5 text-muted"><StatusIcon group="out" />{outN} not included</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
                   <Button size="sm" variant="outline" onClick={() => setUploadOpen(true)}>Upload more</Button>
@@ -397,7 +397,7 @@ export default function SmallDonationsPage() {
       {claims.length > 0 && (
         <section className="space-y-3">
           <h2 className="font-display text-xl font-semibold text-ink">Claims sent to HMRC</h2>
-          <Card className="overflow-x-auto">
+          <Card role="region" aria-label="Claims sent to HMRC" tabIndex={0} className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-base">
               <thead>
                 <tr className="border-b border-line">
@@ -428,7 +428,7 @@ export default function SmallDonationsPage() {
                     <td className={`${td} text-right`}>
                       <div className="flex items-center justify-end gap-2">
                         {c.status === 'submitted' && <Button size="sm" variant="success" onClick={() => setReceivedFor(c)}>Mark received</Button>}
-                        <Link href={`/gasds/claims/${c.id}`} className="inline-flex h-9 items-center rounded-full border border-line-strong bg-white px-4 text-sm font-medium text-ink hover:bg-wash">View evidence</Link>
+                        <Link href={`/gasds/claims/${c.id}`} className="inline-flex h-10 items-center md:h-9 rounded-full border border-line-strong bg-white px-4 text-sm font-medium text-ink hover:bg-wash">View evidence</Link>
                       </div>
                     </td>
                   </tr>
@@ -451,7 +451,7 @@ export default function SmallDonationsPage() {
       <details ref={receiptsRef} className="rounded-2xl border border-line bg-white">
         <summary className="cursor-pointer list-none px-5 py-4 font-display text-lg font-semibold text-ink">All receipts for {taxYearLabel(y)} ({receipts.length})</summary>
         <div className="space-y-3 px-5 pb-5">
-          <div className="overflow-x-auto rounded-xl border border-line">
+          <div role="region" aria-label="All receipts" tabIndex={0} className="overflow-x-auto rounded-xl border border-line">
             <table className="w-full min-w-[640px] text-sm">
               <thead><tr className="border-b border-line text-left text-muted"><th className={th}>Date</th><th className={th}>Receipt</th><th className={th}>From</th><th className={thr}>Amount</th><th className={th}>Included?</th></tr></thead>
               <tbody>
@@ -463,7 +463,7 @@ export default function SmallDonationsPage() {
                       <td className={td}>{showNo(r.no)}</td>
                       <td className={td}>{who(r)}{!r.gift && <div className="text-xs text-muted">collection</div>}</td>
                       <td className={tdr}>{gbp(r.amount)}</td>
-                      <td className={`${td} font-semibold ${COLOUR[s.group]}`}>{ICON[s.group]} {s.label}{s.reason && <div className="text-xs font-normal text-muted">{s.reason}</div>}</td>
+                      <td className={`${td} font-semibold ${COLOUR[s.group]}`}><span className="inline-flex items-center gap-1.5"><StatusIcon group={s.group} />{s.label}</span>{s.reason && <div className="text-xs font-normal text-muted">{s.reason}</div>}</td>
                     </tr>
                   )
                 })}

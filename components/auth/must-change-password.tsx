@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { inputClass, labelClass } from '@/components/ui/primitives'
+import { labelClass } from '@/components/ui/primitives'
+import { PasswordChecks, PasswordInput } from '@/components/ui/password-input'
 import { apiJson } from '@/components/claims/shared'
 import { useAccountStore } from '@/lib/store/account'
 
@@ -39,23 +40,24 @@ export default function MustChangePassword() {
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-canvas p-4">
-      <form onSubmit={submit} className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-white p-8 shadow-xl">
+      <form onSubmit={submit} className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-white p-6 shadow-xl sm:p-8">
         <h1 className="font-display text-2xl font-semibold text-ink">Choose your own password</h1>
         <p className="text-muted">You signed in with a temporary password{email ? ` (${email})` : ''}. Pick a new one to carry on. At least 10 characters.</p>
         <div>
           <label className={labelClass} htmlFor="mc-current">Temporary password</label>
-          <input id="mc-current" type="password" autoComplete="current-password" className={inputClass} value={current} onChange={(e) => setCurrent(e.target.value)} required autoFocus />
+          <PasswordInput id="mc-current" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required autoFocus />
         </div>
         <div>
           <label className={labelClass} htmlFor="mc-next">New password</label>
-          <input id="mc-next" type="password" autoComplete="new-password" className={inputClass} value={next} onChange={(e) => setNext(e.target.value)} required minLength={10} />
+          <PasswordInput id="mc-next" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required />
         </div>
         <div>
           <label className={labelClass} htmlFor="mc-again">New password again</label>
-          <input id="mc-again" type="password" autoComplete="new-password" className={inputClass} value={again} onChange={(e) => setAgain(e.target.value)} required minLength={10} />
+          <PasswordInput id="mc-again" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required />
         </div>
+        <PasswordChecks password={next} confirm={again} />
         {error && <div role="alert" className="rounded-xl border border-bad-line bg-bad-soft px-4 py-3 text-sm font-medium text-bad">{error}</div>}
-        <Button type="submit" variant="dark" className="w-full" disabled={busy || !current || next.length < 10}>
+        <Button type="submit" variant="dark" size="lg" className="w-full" disabled={busy || !current || next.length < 10 || next !== again}>
           {busy && <Loader2 className="h-4 w-4 animate-spin" />} Save and continue
         </Button>
       </form>

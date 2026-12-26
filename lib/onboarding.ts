@@ -1,7 +1,8 @@
 import { eq, sql } from 'drizzle-orm'
 import { getDb, users } from '@/lib/db'
 import { generateTempPassword, hashPassword, passwordProblem } from '@/lib/password'
-import { appBase, esc, sendMail } from '@/lib/email'
+import { appBase, sendMail } from '@/lib/email'
+import { button, codeBox, esc, facts, para, renderEmail } from '@/lib/email-template'
 
 export interface LoginResult {
   email: string
@@ -45,9 +46,18 @@ export async function emailLogin(charityName: string, login: LoginResult, reques
   const text =
     `Hello,\n\nYour BoostAid login for ${charityName} is ready.\n\nSign in: ${url}\nEmail: ${login.email}\nTemporary password: ${login.password}\n\n` +
     `You will be asked to choose your own password the first time you sign in.`
-  const html =
-    `<div style="font-family:Arial,sans-serif;font-size:15px;color:#17152B;max-width:520px"><p>Hello,</p><p>Your BoostAid login for <b>${esc(charityName)}</b> is ready.</p>` +
-    `<p>Sign in: <a href="${esc(url)}">${esc(url)}</a><br>Email: <b>${esc(login.email)}</b><br>Temporary password: <b style="font-family:monospace">${esc(login.password)}</b></p>` +
-    `<p style="color:#5B5874">You will be asked to choose your own password the first time you sign in.</p></div>`
+  const html = renderEmail({
+    brand: 'BoostAid',
+    preheader: `Your login for ${charityName} is ready.`,
+    heading: 'Your BoostAid login is ready',
+    body:
+      para('Hello,') +
+      para(`Your BoostAid account for <b>${esc(charityName)}</b> is set up. Use these details to sign in:`) +
+      facts([{ label: 'Email', value: login.email }]) +
+      codeBox('Temporary password', login.password) +
+      button('Sign in to BoostAid', url) +
+      para('You’ll be asked to choose your own password the first time you sign in.', { muted: true, small: true }),
+    footer: 'If you weren’t expecting this email, you can safely ignore it.',
+  })
   return (await sendMail({ to: login.email, fromName: 'BoostAid', subject: `Your BoostAid login for ${charityName}`, text, html })).delivered
 }

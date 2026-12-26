@@ -546,7 +546,7 @@ export default function ClaimBuilder() {
               <div role="alert" className="rounded-2xl border border-bad/30 bg-bad-soft p-5">
                 <div className="flex gap-3">
                   <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-bad" />
-                  <div>
+                  <div className="min-w-0">
                     <div className="font-semibold text-bad">Check this file before saving</div>
                     <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-bad/90">
                       {result.warnings.map((w) => <li key={w.table}>{w.message}</li>)}
@@ -566,7 +566,7 @@ export default function ClaimBuilder() {
               <div className="rounded-2xl border border-warn-line bg-warn-soft p-5">
                 <div className="flex gap-3">
                   <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-warn" />
-                  <div className="w-full">
+                  <div className="w-full min-w-0">
                     <div className="font-medium text-warn">
                       {result.possibleDuplicates.length.toLocaleString()} possible duplicate{result.possibleDuplicates.length === 1 ? '' : 's'}: please check
                     </div>
@@ -602,7 +602,7 @@ export default function ClaimBuilder() {
             <div className="rounded-2xl border-2 border-dashed border-[#cfc9e8] bg-[#faf9ff] p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="font-display text-2xl font-semibold text-ink">
+                  <div className="font-display text-xl font-semibold text-ink [overflow-wrap:anywhere] sm:text-2xl">
                     {uploads.length === 1 ? uploads[0].name : `${uploads.length} files`}
                   </div>
                   <div className="mt-1 text-muted">
@@ -627,7 +627,7 @@ export default function ClaimBuilder() {
               <div className="rounded-2xl border border-warn-line bg-warn-soft p-5">
                 <div className="flex gap-3">
                   <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-warn" />
-                  <div className="w-full">
+                  <div className="w-full min-w-0">
                     <div className="font-medium text-warn">We don&apos;t recognise {unknownSheets.length === 1 ? 'this sheet' : 'these sheets'}</div>
                     <p className="text-sm text-warn/90">Match its columns by hand and the same Gift Aid rules will be applied to it.</p>
                     <div className="mt-3 space-y-2">
@@ -650,7 +650,7 @@ export default function ClaimBuilder() {
               <div className="rounded-2xl border border-warn-line bg-warn-soft p-5">
                 <div className="flex gap-3">
                   <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-warn" />
-                  <div className="w-full">
+                  <div className="w-full min-w-0">
                     <div className="font-medium text-warn">
                       {blocked.length.toLocaleString()} donation{blocked.length === 1 ? '' : 's'} already claimed, left out of this claim
                     </div>
@@ -671,13 +671,13 @@ export default function ClaimBuilder() {
             <div className="overflow-hidden rounded-2xl border border-line bg-white">
               <button onClick={() => setShowNotes((o) => !o)} className="flex w-full cursor-pointer items-center justify-between px-5 py-4 text-left hover:bg-wash/60">
                 <div>
-                  <h3 className="font-display text-lg font-semibold text-ink">How we read your files</h3>
+                  <h2 className="font-display text-lg font-semibold text-ink">How we read your files</h2>
                   <p className="text-sm text-muted">Platform, date style and any copied rows skipped, per sheet</p>
                 </div>
                 <ChevronRight className={`h-5 w-5 text-muted transition-transform ${showNotes ? 'rotate-90' : ''}`} />
               </button>
               {showNotes && (
-                <div className="overflow-x-auto border-t border-line">
+                <div role="region" aria-label="How your files were read" tabIndex={0} className="overflow-x-auto border-t border-line">
                   <table className="w-full text-base">
                     <thead>
                       <tr className="border-b border-line">
@@ -747,7 +747,7 @@ export default function ClaimBuilder() {
             {saved.possibleRepeats.count > 0 && (
               <div className="flex gap-3 rounded-2xl border border-warn-line bg-warn-soft p-5 text-sm text-warn">
                 <AlertCircle className="h-5 w-5 flex-shrink-0" />
-                <div>
+                <div className="min-w-0">
                   <span className="font-medium">{saved.possibleRepeats.count.toLocaleString()} donation{saved.possibleRepeats.count === 1 ? '' : 's'} without a platform ID look identical</span>{' '}
                   to ones already claimed ({saved.possibleRepeats.claimRefs.join(', ')}). Check you are not claiming them twice.
                 </div>
@@ -767,7 +767,7 @@ export default function ClaimBuilder() {
 
               {savedTab === 'files' ? (
                 <>
-                  <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+                  <div role="region" aria-label="Rows" tabIndex={0} className="overflow-x-auto rounded-2xl border border-line bg-white">
                     <table className="w-full min-w-[920px] text-base">
                       <thead>
                         <tr className="border-b border-line">
@@ -803,7 +803,7 @@ export default function ClaimBuilder() {
                                 {status === 'pending' ? (
                                   <Button variant="dark" size="sm" onClick={() => setSubmitFor({ id: c.id, ref: c.ref, hmrcRef: live?.hmrcRef ?? null })}>Mark submitted</Button>
                                 ) : (
-                                  <Link href={`/claims/${c.id}`} className="inline-flex h-9 items-center rounded-full border border-line-strong bg-white px-4 text-sm font-medium text-ink hover:bg-wash">Open</Link>
+                                  <Link href={`/claims/${c.id}`} className="inline-flex h-10 items-center md:h-9 rounded-full border border-line-strong bg-white px-4 text-sm font-medium text-ink hover:bg-wash">Open</Link>
                                 )}
                               </td>
                             </tr>
@@ -824,7 +824,7 @@ export default function ClaimBuilder() {
 
                   <Card className="p-6">
                     <div className="flex flex-wrap items-center gap-3">
-                      <h3 className="font-display text-xl font-semibold text-ink">Simple output sheets</h3>
+                      <h2 className="font-display text-xl font-semibold text-ink">Simple output sheets</h2>
                       <Pill tone="neutral">Optional</Pill>
                     </div>
                     <p className="mb-4 mt-1 text-muted">
@@ -1000,7 +1000,7 @@ function RowsPanel({ result, tab }: { result: ClaimResult; tab: 'review' | 'inel
         {total === 0 ? (
           <div className="py-12 text-center text-muted">{tab === 'review' ? 'Nothing to review. Every eligible donation passed the checks.' : 'Nothing here.'}</div>
         ) : (
-          <div className="overflow-x-auto">
+          <div role="region" aria-label="Next steps" tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-base">
               <thead>
                 <tr className="border-b border-line">

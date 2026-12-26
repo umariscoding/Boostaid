@@ -71,4 +71,4 @@ export function appBase(requestOrigin?: string): string {
   return 'http://localhost:3000'
 }
 
-export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+export { esc } from '@/lib/email-template'

@@ -5,6 +5,7 @@ import { AlertTriangle, Loader2, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, PageHeader, inputClass, labelClass, th, thr, td, tdr } from '@/components/ui/primitives'
 import { Dialog } from '@/components/ui/dialog'
+import { PasswordChecks, PasswordInput } from '@/components/ui/password-input'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { apiJson, fmtDay, gbp } from '@/components/claims/shared'
 import { useCharity, type CharityInfo } from '@/lib/store/charity'
@@ -46,7 +47,7 @@ function AccountCard() {
   }
 
   return (
-    <Card className="mt-6 overflow-hidden">
+    <Card className="overflow-hidden">
       <div className="p-6">
         <h2 className="font-display text-2xl font-semibold text-ink">Account</h2>
         <p className="mt-1 text-muted">
@@ -55,20 +56,21 @@ function AccountCard() {
         <form onSubmit={submit} className="mt-5 grid max-w-xl gap-4">
           <div>
             <label className={labelClass} htmlFor="pw-current">Current password</label>
-            <input id="pw-current" type="password" autoComplete="current-password" className={inputClass} value={current} onChange={(e) => setCurrent(e.target.value)} />
+            <PasswordInput id="pw-current" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
           </div>
           <div>
-            <label className={labelClass} htmlFor="pw-new">New password (at least 10 characters)</label>
-            <input id="pw-new" type="password" autoComplete="new-password" className={inputClass} value={next} onChange={(e) => setNext(e.target.value)} />
+            <label className={labelClass} htmlFor="pw-new">New password</label>
+            <PasswordInput id="pw-new" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
           </div>
           <div>
             <label className={labelClass} htmlFor="pw-again">New password again</label>
-            <input id="pw-again" type="password" autoComplete="new-password" className={inputClass} value={again} onChange={(e) => setAgain(e.target.value)} />
+            <PasswordInput id="pw-again" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
           </div>
-          {error && <div className="rounded-xl border border-bad/20 bg-bad-soft px-4 py-3 text-sm text-bad">{error}</div>}
-          {done && <div className="rounded-xl border border-good/20 bg-good-soft px-4 py-3 text-sm text-good">Password changed.</div>}
+          {(next || again) && <PasswordChecks password={next} confirm={again} />}
+          {error && <div role="alert" className="rounded-xl border border-bad/20 bg-bad-soft px-4 py-3 text-sm text-bad">{error}</div>}
+          {done && <div role="status" className="rounded-xl border border-good/20 bg-good-soft px-4 py-3 text-sm text-good">Password changed.</div>}
           <div>
-            <Button type="submit" disabled={busy || !current || !next || !again}>
+            <Button type="submit" disabled={busy || !current || next.length < 10 || next !== again}>
               {busy && <Loader2 className="h-4 w-4 animate-spin" />} Change password
             </Button>
           </div>
@@ -240,7 +242,7 @@ export default function SettingsPage() {
             <p className="text-muted mt-1">Add your first charity above to start uploading donations.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div role="region" aria-label="Charities" tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-base">
               <thead>
                 <tr className="border-b border-line">

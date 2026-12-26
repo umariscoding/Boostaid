@@ -18,7 +18,7 @@ export default function RecoverySummary({ claim }: { claim: ClaimDto }) {
 
   return (
     <Card className="p-6">
-      <h3 className="font-display text-xl font-semibold text-ink">Gift Aid recovered by BoostAid</h3>
+      <h2 className="font-display text-xl font-semibold text-ink">Gift Aid recovered by BoostAid</h2>
       <dl className="mt-4 grid max-w-3xl grid-cols-[1fr_auto] gap-x-8 gap-y-2 text-base text-ink">
         <dt>Gift Aid on donations that were ready ({readyCount.toLocaleString()})</dt><dd className="text-right font-semibold tabular-nums">{gbp(ready)}</dd>
         <dt>Gift Aid recovered by BoostAid ({claim.recoveredCount.toLocaleString()})</dt><dd className="text-right font-semibold tabular-nums">{gbp(recovered)}</dd>

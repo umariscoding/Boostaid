@@ -26,8 +26,8 @@ export default function GasdsEvidencePage({ params }: { params: Promise<{ id: st
       <ArrowLeft className="h-4 w-4" /> Small donations
     </Link>
   )
-  if (error) return <>{back}<div role="alert" className="mt-4 rounded-xl border border-bad-line bg-bad-soft px-4 py-3 text-sm font-medium text-bad">{error}</div></>
-  if (!data) return <>{back}<div className="mt-4 space-y-4" aria-busy="true"><Skeleton className="h-10 w-64" /><Skeleton className="h-56 w-full rounded-2xl" /></div></>
+  if (error) return <>{back}<div role="alert" className="rounded-xl border border-bad-line bg-bad-soft px-4 py-3 text-sm font-medium text-bad">{error}</div></>
+  if (!data) return <>{back}<div className="space-y-4" aria-busy="true"><Skeleton className="h-10 w-64" /><Skeleton className="h-56 w-full rounded-2xl" /></div></>
 
   const { claim: c, charity, receipts } = data
 
@@ -56,7 +56,7 @@ export default function GasdsEvidencePage({ params }: { params: Promise<{ id: st
         </dl>
       </Card>
 
-      <Card className="overflow-x-auto print:hidden">
+      <Card role="region" aria-label="Receipts in the claim" tabIndex={0} className="overflow-x-auto print:hidden">
         <table className="w-full min-w-[960px] text-sm">
           <thead>
             <tr className="border-b border-line">

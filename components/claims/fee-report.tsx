@@ -34,7 +34,7 @@ export default function FeeReport({ charityId, refreshKey = 0 }: { charityId: st
   const due = rows.filter((r) => r.c.status === 'received').reduce((s, r) => s + r.f.fee, 0)
 
   return (
-    <section className="mt-8 space-y-3">
+    <section className="space-y-3">
       <div>
         <h2 className="font-display text-xl font-semibold text-ink">Fee report</h2>
         <p className="text-sm text-muted">BoostAid charges 5% of the Gift Aid it recovered, only once HMRC has paid the claim. {due > 0 ? `${gbp(due)} is due on received claims.` : 'Nothing is due yet.'}</p>
@@ -44,7 +44,7 @@ export default function FeeReport({ charityId, refreshKey = 0 }: { charityId: st
           Has HMRC paid {c.ref}? It was submitted on {fmtDay(c.submittedAt)}. <Link href={`/claims/${c.id}`} className="font-semibold underline">Open it and mark it received</Link> when the money arrives.
         </div>
       ))}
-      <Card className="overflow-x-auto">
+      <Card role="region" aria-label="Fee report" tabIndex={0} className="overflow-x-auto">
         <table className="w-full min-w-[680px] text-base">
           <thead>
             <tr className="border-b border-line">

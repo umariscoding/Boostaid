@@ -175,7 +175,7 @@ export default function AdminPage() {
             {busy === 'all' && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Send all ready invoices ({data.readyToInvoice})
           </Button>
         </div>
-        <div className="overflow-x-auto">
+        <div role="region" aria-label="Recovered Gift Aid by claim" tabIndex={0} className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-base">
             <thead>
               <tr className="border-b border-line">
@@ -220,7 +220,7 @@ export default function AdminPage() {
 
       <section className="space-y-3">
         <h2 className="font-display text-xl font-semibold text-ink">Earned by charity</h2>
-        <Card className="overflow-x-auto">
+        <Card role="region" aria-label="Earned by charity" tabIndex={0} className="overflow-x-auto">
           <table className="w-full min-w-[480px] text-base">
             <thead><tr className="border-b border-line"><th className={th}>Charity</th><th className={thr}>Fees earned</th><th className={thr}>Owed to you</th></tr></thead>
             <tbody>
@@ -251,7 +251,7 @@ export default function AdminPage() {
               <Button size="sm" variant="outline"><Download className="h-4 w-4" /> Export to Excel</Button>
             </a>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-line">
+          <div role="region" aria-label="Paid invoices" tabIndex={0} className="overflow-x-auto rounded-xl border border-line">
             <table className="w-full min-w-[720px] text-sm">
               <thead><tr className="border-b border-line"><th className={th}>Charity</th><th className={th}>Invoice</th><th className={th}>Claim</th><th className={th}>Sent</th><th className={th}>Paid</th><th className={thr}>Fee</th></tr></thead>
               <tbody>

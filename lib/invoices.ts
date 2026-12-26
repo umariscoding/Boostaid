@@ -3,7 +3,8 @@ import { charities, donations, getDb, invoices } from '@/lib/db'
 import { addNotification, claimsWithRecovery, type ClaimRecovery } from '@/lib/admin-db'
 import { buildInvoicePdf, business, type InvoiceData } from '@/lib/invoice-pdf'
 import { addDays } from '@/lib/recovery'
-import { esc, sendMail } from '@/lib/email'
+import { sendMail } from '@/lib/email'
+import { esc, facts, para, renderEmail } from '@/lib/email-template'
 
 export const INVOICE_DAYS = 14
 const gbp = (n: number) => '£' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -35,10 +36,26 @@ async function emailInvoice(c: ClaimRecovery, to: string, data: InvoiceData, res
   const pdf = await buildInvoicePdf(data)
   const b = business()
   const subject = `${resend ? 'Reminder: i' : 'I'}nvoice ${data.number}: Gift Aid recovered on ${c.ref}`
+  const due = data.dueAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' })
   const text =
     `Hello,\n\nHMRC has paid claim ${c.ref}. BoostAid recovered ${gbp(c.recoveredGiftAid)} Gift Aid in it by emailing donors, and HMRC paid ${gbp(c.recoveredPaid)} of that. ` +
-    `Our fee is 5% of it: ${gbp(c.fee)}.\n\nThe invoice is attached, with the list of recovered donations. It is due on ${data.dueAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.\n\nThank you,\n${b.name}`
-  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#17152B;max-width:560px">${text.split('\n\n').map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>`
+    `Our fee is 5% of it: ${gbp(c.fee)}.\n\nThe invoice is attached, with the list of recovered donations. It is due on ${due}.\n\nThank you,\n${b.name}`
+  const html = renderEmail({
+    brand: b.name,
+    preheader: `${data.number}: ${gbp(c.fee)} due by ${due}.`,
+    heading: resend ? `Reminder: invoice ${data.number}` : `Invoice ${data.number}`,
+    body:
+      para('Hello,') +
+      para(`HMRC has paid claim <b>${esc(c.ref)}</b>. BoostAid recovered Gift Aid in it by emailing donors with missing details. Our fee is 5% of what HMRC paid on those donations.`) +
+      facts([
+        { label: 'Gift Aid recovered', value: gbp(c.recoveredGiftAid) },
+        ...(c.recoveredPaid !== c.recoveredGiftAid ? [{ label: 'Of that, paid by HMRC', value: gbp(c.recoveredPaid) }] : []),
+        { label: 'Fee (5%)', value: gbp(c.fee), strong: true },
+        { label: 'Please pay by', value: due },
+      ]) +
+      para(`The invoice is attached as a PDF, with the list of recovered donations. Please pay by bank transfer, quoting <b>${esc(data.number)}</b>.${b.bank ? ` Bank details: ${esc(b.bank)}.` : ''}`),
+    footer: `${esc(b.name)}${b.address ? ` · ${esc(b.address)}` : ''}`,
+  })
   return sendMail({ to, fromName: b.name, subject, text, html, attachments: [{ name: `${data.number}.pdf`, contentType: 'application/pdf', data: pdf }] })
 }
 

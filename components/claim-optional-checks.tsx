@@ -33,7 +33,7 @@ export default function OptionalChecks({ result }: { result: ClaimResult }) {
       <button onClick={() => setOpen((o) => !o)} className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left hover:bg-wash/60">
         <div>
           <div className="flex items-center gap-3">
-            <h3 className="font-display text-lg font-semibold text-ink">Check every row</h3>
+            <h2 className="font-display text-lg font-semibold text-ink">Check every row</h2>
             <Pill tone="neutral">Optional</Pill>
           </div>
           <p className="text-sm text-muted">Not required. See what we changed on each donation, and how HMRC&apos;s schedule will look.</p>
@@ -76,7 +76,7 @@ export default function OptionalChecks({ result }: { result: ClaimResult }) {
 
           {tab === 'rows' ? (
             <>
-              <div className="overflow-x-auto border-t border-line">
+              <div role="region" aria-label="Rows checked" tabIndex={0} className="overflow-x-auto border-t border-line">
                 <table className="w-full min-w-[900px] table-fixed text-base">
                   <colgroup>
                     <col className="w-[18%]" />
@@ -137,7 +137,7 @@ export default function OptionalChecks({ result }: { result: ClaimResult }) {
               <p className="px-5 pt-4 text-sm text-muted">
                 The first rows of {file?.name}, as they will sit in HMRC&apos;s template from row 25. Columns H and I are left empty.
               </p>
-              <div className="overflow-x-auto px-5 pb-5 pt-3">
+              <div role="region" aria-label="Output sheets" tabIndex={0} className="overflow-x-auto px-5 pb-5 pt-3">
                 <table className="w-full min-w-[800px] text-sm">
                   <thead>
                     <tr className="border-b border-line text-muted">

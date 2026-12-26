@@ -75,14 +75,14 @@ export default function Sidebar() {
           <Gift className="w-5 h-5 text-white" />
         </div>
         <span className="font-display text-xl font-bold tracking-tight">BoostAid</span>
-        <button onClick={logout} className="md:hidden ml-auto text-sm text-side-muted hover:text-white cursor-pointer">
+        <button onClick={logout} className="md:hidden ml-auto -mr-2 rounded-full px-3 py-2.5 text-sm text-side-muted hover:text-white cursor-pointer">
           Log out
         </button>
       </div>
 
       <CharityPicker />
 
-      <nav className="px-3 pb-3 md:pt-3 flex md:flex-col gap-1 overflow-x-auto">
+      <nav aria-label="Main" className="flex gap-1 overflow-x-auto px-3 pb-3 [mask-image:linear-gradient(to_right,black_88%,transparent)] [scrollbar-width:none] md:flex-col md:pt-3 md:[mask-image:none] [&::-webkit-scrollbar]:hidden">
         {nav.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
@@ -97,12 +97,12 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      <div className="mt-auto px-5 py-5 text-sm text-side-muted space-y-1 hidden md:block">
+      <div className="mt-auto hidden space-y-0.5 px-5 py-4 text-sm text-side-muted md:block">
         <div>Tax year {taxYear()}</div>
         {email && <div className="truncate" title={email}>{email}</div>}
         <button
           onClick={logout}
-          className="text-side-muted hover:text-white underline-offset-2 hover:underline cursor-pointer"
+          className="-ml-2 rounded-full px-2 py-2 text-side-muted hover:text-white underline-offset-2 hover:underline cursor-pointer"
         >
           Log out
         </button>

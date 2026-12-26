@@ -65,3 +65,63 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+
+/* ------------------------------------------------------------------ app-wide behaviour (in the base layer so utilities still win) */
+@layer base {
+  /* Screen-reader-only text is position:absolute. Inside a table it used to escape the table's scroll box and stretch the
+     whole page sideways. Making cells and scroll boxes the containing block keeps it where it belongs. */
+  th,
+  td,
+  .overflow-x-auto,
+  .overflow-auto {
+    position: relative;
+  }
+
+  /* A long unbroken word (a file name, a reference) wraps instead of pushing the page wider than the screen */
+  h1,
+  h2,
+  h3,
+  p,
+  dd,
+  li {
+    overflow-wrap: anywhere;
+  }
+
+  /* Tick boxes in the brand colour, not the browser's default blue */
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--color-brand);
+  }
+
+  /* One clear keyboard focus ring everywhere (inputs and buttons that draw their own ring keep it) */
+  :where(a, button, summary, [role='button'], [tabindex]):focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+/* Screen sizes. These sit outside the base layer on purpose: the html font-size above is not in a layer, so only un-layered rules can override it. */
+
+/* Phones: a bigger base so every control is a proper tap target (44px), and 16px fields so iOS doesn't zoom in on focus */
+@media (max-width: 767px) {
+  html {
+    font-size: 16px;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Large monitors: scale everything up a little instead of leaving small text in a big empty window */
+@media (min-width: 1800px) {
+  html {
+    font-size: 15px;
+  }
+}
+@media (min-width: 2400px) {
+  html {
+    font-size: 16px;
+  }
+}

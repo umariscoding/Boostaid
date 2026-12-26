@@ -26,14 +26,14 @@ export function Pagination({
   // Nothing to paginate when everything fits on one page at the smallest size
   if (total <= Math.min(...sizes)) return null
 
-  const nav = 'inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-ink hover:bg-wash disabled:opacity-40 disabled:pointer-events-none cursor-pointer'
+  const nav = 'inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white md:h-9 md:w-9 text-ink hover:bg-wash disabled:opacity-40 disabled:pointer-events-none cursor-pointer'
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm text-muted">
+    <div className="flex flex-col gap-3 border-t border-line px-4 py-3 text-sm text-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
       <span>
         Showing {from.toLocaleString()}-{to.toLocaleString()} of {total.toLocaleString()}
       </span>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:justify-end">
         {onPageSize && (
           <label className="flex items-center gap-2">
             Rows per page

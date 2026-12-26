@@ -186,7 +186,7 @@ export default function RecoveryPanel({
           </Button>
           {selected.size > 0 && <button type="button" className="cursor-pointer text-sm text-muted underline" onClick={() => setSelected(new Set())}>Clear selection</button>}
         </div>
-        <div className="overflow-x-auto">
+        <div role="region" aria-label="Donations held for review" tabIndex={0} className="overflow-x-auto">
           <table className="w-full min-w-[860px] text-base">
             <thead>
               <tr className="border-b border-line">
@@ -207,7 +207,7 @@ export default function RecoveryPanel({
                 const fixed = r.status === 'recovered' && r.fixed
                 return (
                   <tr key={r.id} className="border-b border-line-soft align-top last:border-0">
-                    <td className={td}>{can && <input type="checkbox" className="h-4 w-4 cursor-pointer" checked={selected.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.name}`} />}</td>
+                    <td className={td}>{can && <input type="checkbox" className="h-5 w-5 cursor-pointer" checked={selected.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.name}`} />}</td>
                     <td className={td}>
                       {fixed ? <span className="rounded-md bg-good-pill px-2 py-1 text-sm font-semibold text-good">{r.fixedBy === 'donor' ? 'Fixed by donor' : 'Fixed by hand'}</span>
                         : <span className="rounded-md bg-bad-pill px-2 py-1 text-sm font-semibold text-bad">{r.reason.length > 60 ? r.reason.slice(0, 57) + '…' : r.reason}</span>}
@@ -301,7 +301,7 @@ export default function RecoveryPanel({
           </summary>
           <div className="space-y-3 px-5 pb-5">
             <p className="text-sm text-muted">These were taken out of the list above with a reason. Nothing is deleted: press Undo to put one back.</p>
-            <div className="overflow-x-auto rounded-xl border border-line">
+            <div role="region" aria-label="Removed donations" tabIndex={0} className="overflow-x-auto rounded-xl border border-line">
               <table className="w-full min-w-[760px] text-sm">
                 <thead><tr className="border-b border-line"><th className={th}>Donor</th><th className={th}>Why it was held back</th><th className={thr}>Amount</th><th className={th}>Reason for removing</th><th className={th}>Removed</th><th className={th}><span className="sr-only">Undo</span></th></tr></thead>
                 <tbody>

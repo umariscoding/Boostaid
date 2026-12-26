@@ -122,7 +122,7 @@ export default function ClaimsPage() {
       <SummaryStrip refreshKey={tick} linked={false} />
       {selectedId !== 'all' && <RecoveredBanner charityId={selectedId} refreshKey={tick} />}
 
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-[260px] flex-1">
           <Tabs tabs={TABS.map((t) => ({ id: t.id, label: t.label }))} value={view} onChange={changeView} />
         </div>
@@ -131,9 +131,9 @@ export default function ClaimsPage() {
         </a>
       </div>
 
-      {error && <div className="mt-4 rounded-xl border border-bad/20 bg-bad-soft px-4 py-3 text-sm text-bad">{error}</div>}
+      {error && <div className="rounded-xl border border-bad/20 bg-bad-soft px-4 py-3 text-sm text-bad">{error}</div>}
 
-      <Card className="mt-4 overflow-hidden">
+      <Card className="overflow-hidden">
         {claims === null && !error ? (
           <TableSkeleton
             columns={[
@@ -161,7 +161,7 @@ export default function ClaimsPage() {
           </div>
         ) : (
           claims && (
-            <div className={`overflow-x-auto transition-opacity ${fetching ? 'opacity-50 pointer-events-none' : ''}`} aria-busy={fetching}>
+            <div role="region" aria-label="Claims" tabIndex={0} className={`overflow-x-auto transition-opacity ${fetching ? 'opacity-50 pointer-events-none' : ''}`} aria-busy={fetching}>
               <table className="w-full text-base">
                 <thead>
                   <tr className="border-b border-line">
@@ -233,7 +233,7 @@ export default function ClaimsPage() {
                             )}
                             <Link
                               href={`/claims/${c.id}`}
-                              className="inline-flex h-9 items-center rounded-full border border-line-strong bg-white px-4 text-sm font-medium text-ink hover:bg-wash"
+                              className="inline-flex h-10 items-center md:h-9 rounded-full border border-line-strong bg-white px-4 text-sm font-medium text-ink hover:bg-wash"
                             >
                               Open
                             </Link>

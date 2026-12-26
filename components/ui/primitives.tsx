@@ -1,10 +1,11 @@
 import Link from 'next/link'
+import type * as React from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 export const card = 'bg-white border border-line rounded-2xl'
 export const inputClass =
-  'w-full h-11 px-4 rounded-xl bg-white border border-line-strong text-ink placeholder:text-muted/70 text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/50'
+  'w-full h-11 px-4 rounded-xl bg-white border border-line-strong text-ink placeholder:text-muted/70 text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/50 disabled:cursor-not-allowed disabled:bg-wash disabled:text-muted'
 export const labelClass = 'block text-sm font-medium text-ink mb-1.5'
 export const th = 'px-5 py-3.5 text-left text-sm font-medium text-muted whitespace-nowrap'
 /** Right-aligned header for number columns. */
@@ -13,8 +14,12 @@ export const td = 'px-5 py-4 align-middle'
 /** Right-aligned, fixed-width digits so amounts line up down the column. */
 export const tdr = 'px-5 py-4 align-middle text-right tabular-nums whitespace-nowrap'
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn(card, className)}>{children}</div>
+export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cn(card, className)} {...rest}>
+      {children}
+    </div>
+  )
 }
 
 type Tone = 'ink' | 'good' | 'info' | 'bad' | 'warn' | 'brand'
@@ -78,10 +83,10 @@ export function Pill({
 /** Page title row. The right-hand action defaults to the "Upload new file" shortcut (to Clean); pass `null` for no action. */
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
-      <div>
-        <h1 className="font-display text-4xl font-bold tracking-tight text-ink">{title}</h1>
-        {subtitle && <p className="text-muted mt-2">{subtitle}</p>}
+    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-4 pb-2">
+      <div className="min-w-0">
+        <h1 className="font-display text-3xl font-bold tracking-tight text-ink md:text-4xl">{title}</h1>
+        {subtitle && <p className="mt-2 max-w-3xl text-muted">{subtitle}</p>}
       </div>
       {action !== undefined ? action : (
         <Link
@@ -121,6 +126,18 @@ export function Tabs<T extends string>({
           {t.label}
         </button>
       ))}
+    </div>
+  )
+}
+
+/**
+ * A table that scrolls sideways on small screens. It can be reached and scrolled with the keyboard (tab to it, then arrow keys),
+ * and screen readers are told what it is.
+ */
+export function TableScroll({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <div role="region" aria-label={label} tabIndex={0} className={cn('overflow-x-auto focus-visible:outline-offset-[-2px]', className)}>
+      {children}
     </div>
   )
 }
