@@ -23,10 +23,10 @@ export const metadata: Metadata = {
   description: "Process and clean donation records for HMRC Gift Aid submissions",
   icons: {
     icon: [
-      { url: '/icon.svg?v=2', type: 'image/svg+xml' },
+      { url: '/icon.svg?v=3', type: 'image/svg+xml' },
     ],
-    shortcut: '/icon.svg?v=2',
-    apple: '/icon.svg?v=2',
+    shortcut: '/icon.svg?v=3',
+    apple: '/icon.svg?v=3',
   },
 };
 
