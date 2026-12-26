@@ -57,6 +57,13 @@
       "when": 1797548935106,
       "tag": "0007_worthless_miracleman",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798294546404,
+      "tag": "0008_fair_mulholland_black",
+      "breakpoints": true
     }
   ]
 }

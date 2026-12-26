@@ -60,7 +60,7 @@ function commonCases(f: Features, d: (n: number) => string): Case[] {
     { key: 'exact-copy', what: 'The same line appears twice in the export (second copy skipped)', first: 'Hamza', last: 'Rashid', a1: '27 Victoria Street', town: 'Manchester', pc: 'M14 5RN', date: d(12), amount: 60, expect: 'ready', twice: true, out: { first: 'Hamza', last: 'Rashid', house: '27', postcode: 'M14 5RN' } },
   ]
   if (f.currency) {
-    c.push({ key: 'usd', what: 'Paid in US dollars - never auto-converted', first: 'Sarah', last: 'Ahmed', a1: '3 Albert Road', town: 'Oldham', pc: 'OL8 1BS', date: d(13), amount: 50, currency: 'USD', gbp: 39.4, expect: 'review', reason: 'Not in GBP' })
+    c.push({ key: 'usd', what: 'Paid in US dollars (never converted, never held for review or emailed)', first: 'Sarah', last: 'Ahmed', a1: '3 Albert Road', town: 'Oldham', pc: 'OL8 1BS', date: d(13), amount: 50, currency: 'USD', gbp: 39.4, expect: 'ineligible', reason: 'Not in GBP' })
   }
   if (f.country) {
     c.push({ key: 'overseas', what: 'Overseas donor - goes on the overseas schedule, postcode X', first: 'Karim', last: 'Benali', a1: '5 Rue Cler', town: 'Paris', pc: '75007', country: 'FR', date: d(14), amount: 20, expect: 'overseas' })

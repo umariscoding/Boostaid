@@ -189,9 +189,10 @@ export function buildClaim(tables: Table[], opts: BuildOptions = {}): ClaimResul
       ineligible.push({ ...base, reason: `${r.platform} claims Gift Aid for the charity - claiming again would be a double claim` }); continue
     }
 
+    // Not in sterling: never converted and never held back for review or emailed - it is simply not claimed
+    if (r.currency.toUpperCase() !== 'GBP') { ineligible.push({ ...base, reason: 'Not in GBP – not claimed' }); continue }
+
     const why: string[] = []
-    const foreign = r.currency.toUpperCase() !== 'GBP'
-    if (foreign) why.push(`Not in GBP (${fmtG(r.amount)} ${r.currency}) - check the sterling amount received`) // never auto-convert
 
     // --- names
     let fn0 = r.first, ln0 = r.last
@@ -257,7 +258,7 @@ export function buildClaim(tables: Table[], opts: BuildOptions = {}): ClaimResul
 
     const out: ClaimRow = {
       title, firstName: fn, lastName: ln, house: house ?? '', postcode: pc, date,
-      amount: foreign ? round2(r.gbpEst ?? 0) : round2(r.amount),
+      amount: round2(r.amount),
       platform: r.platform, donationId: r.id, source: r.where, cleaned: false,
     }
     const origAddr = r.lines.filter((x) => s(x)).map((x) => s(x)).join(' | ')

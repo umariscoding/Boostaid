@@ -151,4 +151,5 @@ export const STATUS_LABEL: Record<string, string> = {
   no_response: 'No response',
   recovered: 'Ready – recovered',
   claimed: 'In a claim',
+  removed: 'Removed',
 }

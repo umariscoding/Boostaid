@@ -23,6 +23,9 @@ export interface RecoveryRowDto {
   repliedAt: string | null
   fixedBy: string | null
   fixed: { title: string; first: string; last: string; house: string; postcode: string } | null
+  removedReason: string | null
+  removedAt: string | null
+  removedBy: string | null
 }
 
 /** The held-back donations of one charity (everything not yet in a claim), with the figures for the tiles. */
@@ -49,12 +52,18 @@ export const GET = withAuth(async (req) => {
     reminderAt: r.reminderAt?.toISOString() ?? null,
     repliedAt: r.repliedAt?.toISOString() ?? null,
     fixedBy: r.fixedBy,
+    removedReason: r.removedReason,
+    removedAt: r.removedAt?.toISOString() ?? null,
+    removedBy: r.removedBy,
     fixed: r.status === 'recovered' ? { title: r.fixedTitle ?? '', first: r.fixedFirst ?? '', last: r.fixedLast ?? '', house: r.fixedHouse ?? '', postcode: r.fixedPostcode ?? '' } : null,
   }))
-  const sum = (f: (r: RecoveryRowDto) => boolean) => giftAidOn(dto.filter(f).reduce((s, r) => s + r.amount, 0))
-  const n = (f: (r: RecoveryRowDto) => boolean) => dto.filter(f).length
+  const removed = dto.filter((r) => r.status === 'removed')
+  const live = dto.filter((r) => r.status !== 'removed')
+  const sum = (f: (r: RecoveryRowDto) => boolean) => giftAidOn(live.filter(f).reduce((s, r) => s + r.amount, 0))
+  const n = (f: (r: RecoveryRowDto) => boolean) => live.filter(f).length
   return NextResponse.json({
-    rows: dto,
+    rows: live,
+    removed,
     emailConfigured: emailConfigured(),
     tiles: {
       heldBack: { count: n((r) => r.status === 'none'), giftAid: sum((r) => r.status === 'none') },

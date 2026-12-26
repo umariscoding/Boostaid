@@ -13,6 +13,7 @@ import type { RecoveryRowDto } from '@/app/api/recovery/route'
 
 interface Data {
   rows: RecoveryRowDto[]
+  removed: RecoveryRowDto[]
   emailConfigured: boolean
   tiles: {
     heldBack: { count: number; giftAid: number }
@@ -54,6 +55,7 @@ export default function RecoveryPanel({
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<SendResult | null>(null)
   const [fixRow, setFixRow] = useState<RecoveryRowDto | null>(null)
+  const [removeIds, setRemoveIds] = useState<string[] | null>(null) // rows about to be removed (asks for a reason)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
 
@@ -76,6 +78,7 @@ export default function RecoveryPanel({
   const d = data && data.charityId === charityId ? data.value : null
   const rows = useMemo(() => d?.rows ?? [], [d])
   const canSend = useMemo(() => rows.filter((r) => r.status === 'none' && r.email), [rows])
+  const emailSelected = useMemo(() => canSend.filter((r) => selected.has(r.id)), [canSend, selected])
 
   if (error && !d) return <div role="alert" className="rounded-xl border border-bad-line bg-bad-soft px-4 py-3 text-sm font-medium text-bad">{error}</div>
   if (!d) {
@@ -97,7 +100,18 @@ export default function RecoveryPanel({
     setBusy(true)
     setError(null)
     try {
-      setPreview(await apiJson<Preview>('/api/recovery/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ charityId, rowIds: [...selected], preview: true }) }))
+      setPreview(await apiJson<Preview>('/api/recovery/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ charityId, rowIds: emailSelected.map((r) => r.id), preview: true }) }))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const undo = async (rowId: string) => {
+    setBusy(true)
+    try {
+      await apiJson('/api/recovery/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ charityId, rowId }) })
+      await load()
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -107,7 +121,7 @@ export default function RecoveryPanel({
   const send = async () => {
     setBusy(true)
     try {
-      const r = await apiJson<SendResult>('/api/recovery/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ charityId, rowIds: [...selected] }) })
+      const r = await apiJson<SendResult>('/api/recovery/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ charityId, rowIds: emailSelected.map((r) => r.id) }) })
       setPreview(null)
       setSelected(new Set())
       setResult(r)
@@ -136,7 +150,7 @@ export default function RecoveryPanel({
       </div>
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile tone="bad" label="Held back for review" value={t.heldBack.count.toLocaleString()} caption={`${gbp(t.heldBack.giftAid)} Gift Aid`} />
+        <StatTile tone="bad" label="Total claims held for review" value={t.heldBack.count.toLocaleString()} caption={`${gbp(t.heldBack.giftAid)} Gift Aid`} />
         <StatTile tone="warn" label="Waiting for the donor" value={t.waiting.count.toLocaleString()} caption={`${gbp(t.waiting.giftAid)} Gift Aid`} />
         <StatTile tone="good" label="Recovered, ready to claim" value={gbp(t.recovered.giftAid)} caption={`${t.recovered.count.toLocaleString()} donation${t.recovered.count === 1 ? '' : 's'} fixed`} />
         <StatTile label="No response" value={t.noResponse.count.toLocaleString()} caption="after 2 emails" />
@@ -164,8 +178,11 @@ export default function RecoveryPanel({
           <Button size="sm" variant="outline" disabled={!canSend.length} onClick={() => setSelected(new Set(canSend.map((r) => r.id)))}>
             Select all with email ({canSend.length})
           </Button>
-          <Button size="sm" variant="dark" disabled={!selected.size || busy} onClick={openPreview}>
-            {busy && !preview && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Email donors{selected.size ? ` (${selected.size})` : ''}
+          <Button size="sm" variant="dark" disabled={!emailSelected.length || busy} onClick={openPreview}>
+            {busy && !preview && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Email donors{emailSelected.length ? ` (${emailSelected.length})` : ''}
+          </Button>
+          <Button size="sm" variant="outline" disabled={!selected.size || busy} onClick={() => setRemoveIds([...selected])}>
+            Can’t claim – remove{selected.size ? ` (${selected.size})` : ''}
           </Button>
           {selected.size > 0 && <button type="button" className="cursor-pointer text-sm text-muted underline" onClick={() => setSelected(new Set())}>Clear selection</button>}
         </div>
@@ -186,7 +203,7 @@ export default function RecoveryPanel({
             </thead>
             <tbody>
               {shown.map((r) => {
-                const can = r.status === 'none' && !!r.email
+                const can = r.status !== 'recovered'
                 const fixed = r.status === 'recovered' && r.fixed
                 return (
                   <tr key={r.id} className="border-b border-line-soft align-top last:border-0">
@@ -206,7 +223,12 @@ export default function RecoveryPanel({
                       {note(r) && <div className="mt-1 text-xs text-muted">{note(r)}</div>}
                     </td>
                     <td className={`${td} text-right`}>
-                      {r.status !== 'recovered' && <Button size="sm" variant="outline" onClick={() => setFixRow(r)}>Fix by hand</Button>}
+                      {r.status !== 'recovered' && (
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Button size="sm" variant="outline" onClick={() => setFixRow(r)}>Fix by hand</Button>
+                          <Button size="sm" variant="outline" onClick={() => setRemoveIds([r.id])}>Can’t claim – remove</Button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 )
@@ -272,6 +294,43 @@ export default function RecoveryPanel({
         )}
       </Dialog>
 
+      {d.removed.length > 0 && (
+        <details className="rounded-2xl border border-line bg-white">
+          <summary className="cursor-pointer list-none px-5 py-4 font-display text-lg font-semibold text-ink">
+            Removed: can’t claim ({d.removed.length}) <span className="text-sm font-normal text-muted">· kept for the audit trail</span>
+          </summary>
+          <div className="space-y-3 px-5 pb-5">
+            <p className="text-sm text-muted">These were taken out of the list above with a reason. Nothing is deleted: press Undo to put one back.</p>
+            <div className="overflow-x-auto rounded-xl border border-line">
+              <table className="w-full min-w-[760px] text-sm">
+                <thead><tr className="border-b border-line"><th className={th}>Donor</th><th className={th}>Why it was held back</th><th className={thr}>Amount</th><th className={th}>Reason for removing</th><th className={th}>Removed</th><th className={th}><span className="sr-only">Undo</span></th></tr></thead>
+                <tbody>
+                  {d.removed.map((r) => (
+                    <tr key={r.id} className="border-b border-line-soft align-top last:border-0">
+                      <td className={td}>{r.name}<div className="text-xs text-muted">{ukDate(r.date)}</div></td>
+                      <td className={`${td} text-muted`}>{r.reason}</td>
+                      <td className={tdr}>{gbp(r.amount)}</td>
+                      <td className={`${td} text-ink`}>{r.removedReason}</td>
+                      <td className={`${td} whitespace-nowrap text-muted`}>{fmtDay(r.removedAt)}{r.removedBy && <div className="text-xs">{r.removedBy}</div>}</td>
+                      <td className={`${td} text-right`}><Button size="sm" variant="outline" disabled={busy} onClick={() => undo(r.id)}>Undo</Button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+      )}
+
+      <RemoveDialog
+        charityId={charityId}
+        count={removeIds?.length ?? 0}
+        open={!!removeIds}
+        onClose={() => setRemoveIds(null)}
+        ids={removeIds ?? []}
+        onDone={async () => { setSelected(new Set()); await load() }}
+      />
+
       <FixDialog charityId={charityId} row={fixRow} onClose={() => setFixRow(null)} onDone={load} />
     </section>
   )
@@ -324,6 +383,57 @@ function FixForm({ charityId, row, onClose, onDone }: { charityId: string; row: 
       <div className="flex justify-end gap-3">
         <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
         <Button type="submit" variant="dark" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} Save</Button>
+      </div>
+    </form>
+  )
+}
+
+const REASONS = ['Donor can’t be contacted', 'No reply from the donor', 'Not a UK taxpayer', 'Duplicate of another donation', 'Details can’t be corrected']
+
+/** "Can't claim – remove": needs a reason. The rows are kept in the Removed list for the audit trail. */
+function RemoveDialog({ charityId, ids, count, open, onClose, onDone }: { charityId: string; ids: string[]; count: number; open: boolean; onClose: () => void; onDone: () => Promise<void> }) {
+  return (
+    <Dialog open={open} onClose={onClose}>
+      {open && <RemoveForm key={ids.join(',')} charityId={charityId} ids={ids} count={count} onClose={onClose} onDone={onDone} />}
+    </Dialog>
+  )
+}
+
+function RemoveForm({ charityId, ids, count, onClose, onDone }: { charityId: string; ids: string[]; count: number; onClose: () => void; onDone: () => Promise<void> }) {
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await apiJson('/api/recovery/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ charityId, rowIds: ids, reason }) })
+      await onDone()
+      onClose()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <h2 className="font-display text-xl font-semibold text-ink">Can’t claim: remove {count > 1 ? `${count} donations` : 'this donation'}</h2>
+      <p className="text-sm text-muted">It leaves the list of donations held for review. It isn’t deleted: it moves to the Removed list with your reason, and you can undo it.</p>
+      <div className="flex flex-wrap gap-2">
+        {REASONS.map((r) => (
+          <button key={r} type="button" onClick={() => setReason(r)} className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm ${reason === r ? 'border-brand bg-brand text-white' : 'border-line-strong bg-white text-ink hover:bg-wash'}`}>{r}</button>
+        ))}
+      </div>
+      <div>
+        <label className={labelClass} htmlFor="rm-reason">Reason</label>
+        <input id="rm-reason" className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Why can’t this be claimed?" autoFocus />
+      </div>
+      {error && <div role="alert" className="rounded-xl border border-bad-line bg-bad-soft px-4 py-3 text-sm font-medium text-bad">{error}</div>}
+      <div className="flex justify-end gap-3">
+        <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+        <Button type="submit" variant="dark" disabled={busy || !reason.trim()}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} Remove</Button>
       </div>
     </form>
   )

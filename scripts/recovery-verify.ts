@@ -77,5 +77,34 @@ ok('paid MORE: never above what was expected', feeFigures(178.75, 4989, 5200).fe
 ok('not received yet: fee shown on the full amount', feeFigures(178.75, 4989, null).fee, 8.94)
 ok('without BoostAid you would have had', exp.withoutBoostAid ?? 0, 4801.57)
 
+console.log('\nSending email through Resend (a stand-in server answers, nothing is sent)')
+const sent: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[] = []
+async function emailChecks() {
+  const { sendMail, emailConfigured } = await import('../lib/email')
+  const real = globalThis.fetch
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    sent.push({ url, headers: init.headers as Record<string, string>, body: JSON.parse(String(init.body)) })
+    return new Response(JSON.stringify({ id: 'x' }), { status: 200 })
+  }) as typeof fetch
+  delete process.env.RESEND_API_KEY; delete process.env.POSTMARK_SERVER_TOKEN; delete process.env.EMAIL_FROM_ADDRESS
+  ok('with no key: not connected, nothing sent', (await sendMail({ to: 'a@b.example', fromName: 'X', subject: 's', html: 'h', text: 't' })).delivered, false)
+  ok('...and no request was made', sent.length, 0)
+  process.env.RESEND_API_KEY = 're_test'; process.env.EMAIL_FROM_ADDRESS = 'no-reply@boostaid.example'
+  ok('with a Resend key: connected', emailConfigured(), true)
+  const r = await sendMail({ to: 'donor@x.example', fromName: 'Lonely Orphans (sent by BoostAid)', replyTo: 'info@lonely.example', subject: 'Hi', html: '<p>h</p>', text: 't' })
+  ok('delivered', r.delivered, true)
+  ok('goes to Resend', sent[0]?.url, 'https://api.resend.com/emails')
+  ok('with the API key', sent[0]?.headers.Authorization, 'Bearer re_test')
+  ok('from the charity name on our domain', sent[0]?.body.from, 'Lonely Orphans (sent by BoostAid) <no-reply@boostaid.example>')
+  ok('replies go to the charity', sent[0]?.body.reply_to, 'info@lonely.example')
+  globalThis.fetch = (async () => new Response(JSON.stringify({ message: 'domain not verified' }), { status: 403 })) as typeof fetch
+  let err = ''
+  try { await sendMail({ to: 'a@b.example', fromName: 'X', subject: 's', html: 'h', text: 't' }) } catch (e) { err = (e as Error).message }
+  ok('a refusal is reported with the reason', /403.*domain not verified/.test(err), true)
+  globalThis.fetch = real
+}
+
+emailChecks().then(() => {
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll recovery checks passed ✓')
 process.exit(failures ? 1 : 0)
+})

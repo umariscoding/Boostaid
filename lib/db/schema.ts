@@ -249,7 +249,7 @@ export const gasdsYears = pgTable(
 // ---------------------------------------------------------------------------------------------------
 
 /** none = needs review, sent/reminded = waiting for the donor, no_response = gave up, recovered = fixed, claimed = in a claim. */
-export const recoveryStatus = ['none', 'sent', 'reminded', 'no_response', 'recovered', 'claimed'] as const
+export const recoveryStatus = ['none', 'sent', 'reminded', 'no_response', 'recovered', 'claimed', 'removed'] as const
 export type RecoveryStatus = (typeof recoveryStatus)[number]
 
 /** A donation that was held back (Needs review) when a file was cleaned. One per charity + platform + donation ID. */
@@ -286,6 +286,11 @@ export const reviewRows = pgTable(
     fixedHouse: text('fixed_house'),
     fixedPostcode: text('fixed_postcode'),
     claimId: uuid('claim_id').references(() => claims.id, { onDelete: 'set null' }),
+    /** "Can't claim - remove": the row is kept (audit trail) with why, who and when, and can be restored to what it was. */
+    removedReason: text('removed_reason'),
+    removedAt: timestamp('removed_at', { withTimezone: true }),
+    removedBy: text('removed_by'),
+    statusBeforeRemoval: text('status_before_removal'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

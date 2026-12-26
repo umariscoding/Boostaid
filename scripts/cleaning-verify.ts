@@ -37,6 +37,9 @@ console.log('\n1. Donations Manager: Yes / No Gift Aid column')
   ok('a tidy row is not counted as cleaned', claimed(r).find((x) => x.lastName === 'Khan' && x.amount === 25)?.cleaned, false)
   ok('a row with a title in the first name is counted', claimed(r).find((x) => x.lastName === 'Iqbal')?.cleaned, true)
   ok('no warnings for a normal file', r.warnings.length, 0)
+  ok('USD donation goes straight to Not eligible', r.ineligible.find((x) => x.name === 'Sarah Ahmed')?.reason, 'Not in GBP – not claimed')
+  ok('...and is NOT held back for review (so never emailed)', r.review.some((x) => x.lastName === 'Ahmed'), false)
+  ok('held back for review is now 5 (was 6)', r.review.length, 5)
 }
 
 console.log('\n2 and 4. LaunchGood donor report: Status = Charged counts, chargebacks do not')
