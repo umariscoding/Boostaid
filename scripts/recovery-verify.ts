@@ -8,7 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { buildClaim, readTables } from '../lib/giftaid'
-import { checkAnswers, groupByDonor, heldBackRows, reconcileUpload, rowKey } from '../lib/recovery'
+import { checkAnswers, groupByDonor, heldBackRows, neededAcross, neededFields, reconcileUpload, rowKey } from '../lib/recovery'
 import { hashCode, newCode } from '../lib/recovery-codes'
 import { feeFigures } from '../lib/fees'
 import { giftAidOn } from '../lib/claims'
@@ -105,6 +105,19 @@ async function emailChecks() {
 }
 
 emailChecks().then(() => {
+// The donor's form only asks for what is missing
+const nf = (reason: string, firstName = 'Ann', lastName = 'Lee') => neededFields({ reason, firstName, lastName })
+ok('only a postcode missing asks for the postcode', JSON.stringify(nf('No postcode')), JSON.stringify({ first: false, last: false, house: false, postcode: true }))
+ok('an invalid postcode asks for the postcode only', JSON.stringify(nf('Invalid or partial postcode')), JSON.stringify({ first: false, last: false, house: false, postcode: true }))
+ok('no house number asks for the house only', JSON.stringify(nf('No house number or name')), JSON.stringify({ first: false, last: false, house: true, postcode: false }))
+ok('missing last name asks for the last name only', JSON.stringify(nf('Missing first or last name', 'Ann', '')), JSON.stringify({ first: false, last: true, house: false, postcode: false }))
+ok('missing first name asks for the first name only', JSON.stringify(nf('Missing first or last name', '', 'Lee')), JSON.stringify({ first: true, last: false, house: false, postcode: false }))
+ok('a non-English name asks for both names', JSON.stringify(nf('Name not in English letters')), JSON.stringify({ first: true, last: true, house: false, postcode: false }))
+ok('two people named asks for the names', JSON.stringify(nf('Two people named - Gift Aid needs one taxpayer: confirm with the donor before claiming')), JSON.stringify({ first: true, last: true, house: false, postcode: false }))
+ok('several problems ask for each', JSON.stringify(nf('No house number or name; No postcode')), JSON.stringify({ first: false, last: false, house: true, postcode: true }))
+ok('an unrecognised reason asks for everything', JSON.stringify(nf('Something new')), JSON.stringify({ first: true, last: true, house: true, postcode: true }))
+ok('two donations: what is needed is combined', JSON.stringify(neededAcross([{ reason: 'No postcode', firstName: 'A', lastName: 'B' }, { reason: 'No house number or name', firstName: 'A', lastName: 'B' }])), JSON.stringify({ first: false, last: false, house: true, postcode: true }))
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll recovery checks passed ✓')
 process.exit(failures ? 1 : 0)
 })

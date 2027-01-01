@@ -93,6 +93,33 @@ export const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 864000
 export interface Answers { title: string; first: string; last: string; house: string; postcode: string }
 export type Checked = { ok: true; cleaned: Answers; overseas: boolean } | { ok: false; error: string }
 
+/** Which details the donor has to give for one held-back row. Anything not listed is already right and is not asked again. */
+export interface Need { first: boolean; last: boolean; house: boolean; postcode: boolean }
+
+/**
+ * Works out what is actually missing from the row's review reason, so the donor's form only asks for that. A missing
+ * first name asks for the first name only; a name problem that is not "missing" (non-English letters, a placeholder,
+ * two people) asks for both. When the reason says nothing we recognise, everything is asked (always safe).
+ */
+export function neededFields(row: { reason: string; firstName: string; lastName: string }): Need {
+  const why = row.reason
+  const nameBad = /missing first or last name|not in english letters|email address in name|digits in name|two people|anonymous|placeholder|name over/i.test(why)
+  const missingOnly = /missing first or last name/i.test(why) && !/not in english letters|email address in name|digits in name|two people|anonymous|placeholder|name over/i.test(why)
+  const houseBad = /house|address/i.test(why)
+  const pcBad = /postcode/i.test(why)
+  if (!nameBad && !houseBad && !pcBad) return { first: true, last: true, house: true, postcode: true }
+  return {
+    first: nameBad && (!missingOnly || !row.firstName.trim()),
+    last: nameBad && (!missingOnly || !row.lastName.trim()),
+    house: houseBad,
+    postcode: pcBad,
+  }
+}
+
+/** What the donor must fill in across all their donations in one email. */
+export const neededAcross = (rows: { reason: string; firstName: string; lastName: string }[]): Need =>
+  rows.map(neededFields).reduce((a, n) => ({ first: a.first || n.first, last: a.last || n.last, house: a.house || n.house, postcode: a.postcode || n.postcode }), { first: false, last: false, house: false, postcode: false })
+
 const CASH_BOOK = ['Title', 'First name', 'Last name', 'House name or number', 'Postcode', 'Donation date', 'Amount']
 
 /**

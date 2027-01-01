@@ -1,4 +1,7 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import fontkit from '@pdf-lib/fontkit'
+import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 
 const gbp = (n: number) => '£' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const ukDate = (d: Date | string | null) => {
@@ -6,14 +9,17 @@ const ukDate = (d: Date | string | null) => {
   const x = typeof d === 'string' ? new Date(d + 'T12:00:00Z') : d
   return x.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' })
 }
-// The standard PDF fonts only cover Latin-1: anything else (e.g. Arabic names) is shown as ?
-const safe = (s: string) => s.replace(/[^\x20-\x7E -ÿ]/g, '?')
+const monthYear = (d: Date) => d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'Europe/London' })
+// Inter covers Latin, Greek and Cyrillic; anything else (e.g. Arabic names) is shown as ?
+const safe = (s: string) => s.replace(/[^\x20-\x7E\u00A0-\u024F\u0370-\u03FF\u0400-\u04FF£€–—’‘“”·]/g, '?')
 
 export interface InvoiceData {
   number: string
   sentAt: Date
   dueAt: Date
   charity: string
+  /** The charity's postal address, one entry per line (may be empty) */
+  charityAddress: string[]
   claimRef: string
   hmrcRef: string | null
   expected: number
@@ -24,82 +30,144 @@ export interface InvoiceData {
   donations: { date: string | null; donor: string; amount: number }[]
 }
 
-/** The business details printed on invoices. Set these in the environment; sensible defaults are used until then. */
-export const business = () => ({
-  name: process.env.INVOICE_BUSINESS_NAME || 'BoostAid',
-  address: process.env.INVOICE_BUSINESS_ADDRESS || '',
-  bank: process.env.INVOICE_BANK_DETAILS || '',
-  vat: process.env.INVOICE_VAT_NUMBER || '',
-})
+/** BoostAid's own details, as printed on invoices and in the invoice email. */
+export const business = () => {
+  const legalName = 'BOOST AID LTD'
+  const sortCode = '04-06-05'
+  const accountNumber = '34785567'
+  return {
+    name: 'BoostAid',
+    legalName,
+    companyNumber: '16406621',
+    sortCode,
+    accountNumber,
+    email: 'info@boostaid.co.uk',
+    web: 'boostaid.co.uk',
+    // Optional: only printed when set
+    address: process.env.INVOICE_BUSINESS_ADDRESS || '',
+    vat: process.env.INVOICE_VAT_NUMBER || '',
+    bank: `${legalName}, sort code ${sortCode}, account number ${accountNumber}`,
+  }
+}
 
-/** A simple one-invoice PDF: the fee, how it was worked out, and the list of recovered donations. */
+const NAVY = rgb(0.11, 0.106, 0.31) // #1C1B4F
+const ORANGE = rgb(0.91, 0.384, 0.27) // #E86245
+const INK = NAVY
+const MUTED = rgb(0.37, 0.36, 0.47)
+const RULE = rgb(0.88, 0.88, 0.91)
+const CREAM = rgb(0.98, 0.96, 0.915)
+
+const W = 595
+const H = 842
+const M = 48 // left and right margin
+
+/**
+ * The invoice, laid out like BoostAid's design: a navy header, who it is for and the invoice details, the fee line,
+ * a "Total due" band, bank transfer details, then (below) the donations the fee is on. `top(n)` turns a distance from
+ * the top of the page into a PDF y coordinate.
+ */
 export async function buildInvoicePdf(d: InvoiceData): Promise<Uint8Array> {
   const pdf = await PDFDocument.create()
-  const font = await pdf.embedFont(StandardFonts.Helvetica)
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold)
-  const ink = rgb(0.09, 0.08, 0.17)
-  const muted = rgb(0.36, 0.35, 0.45)
-  const brand = rgb(0.3, 0.11, 0.58)
-  const W = 595, H = 842, M = 50
-  let page: PDFPage = pdf.addPage([W, H])
-  let y = H - M
-
-  const text = (t: string, x: number, yy: number, o: { size?: number; f?: PDFFont; color?: ReturnType<typeof rgb> } = {}) =>
-    page.drawText(safe(t), { x, y: yy, size: o.size ?? 10, font: o.f ?? font, color: o.color ?? ink })
-  const right = (t: string, xr: number, yy: number, o: { size?: number; f?: PDFFont; color?: ReturnType<typeof rgb> } = {}) => {
-    const w = (o.f ?? font).widthOfTextAtSize(safe(t), o.size ?? 10)
-    text(t, xr - w, yy, o)
-  }
-  const line = (yy: number) => page.drawLine({ start: { x: M, y: yy }, end: { x: W - M, y: yy }, thickness: 0.6, color: rgb(0.85, 0.84, 0.9) })
-
+  pdf.registerFontkit(fontkit)
+  // Inter, the typeface of BoostAid's invoice design (bundled in assets/fonts)
+  const fontFile = (f: string) => readFile(path.join(process.cwd(), 'assets', 'fonts', f))
+  const font = await pdf.embedFont(await fontFile('Inter_400Regular.ttf'))
+  const bold = await pdf.embedFont(await fontFile('Inter_600SemiBold.ttf'))
   const b = business()
-  text('Invoice', M, y - 6, { size: 26, f: bold, color: brand })
-  right(b.name, W - M, y - 2, { size: 14, f: bold })
-  let by = y - 18
-  for (const l of [b.address, b.vat ? `VAT no. ${b.vat}` : ''].filter(Boolean)) { right(l, W - M, by, { size: 9 }); by -= 12 }
-  y -= 56
+  const top = (n: number) => H - n
+  let page: PDFPage = pdf.addPage([W, H])
 
-  text('Invoice number', M, y, { size: 9, color: muted }); text(d.number, M, y - 14, { f: bold })
-  text('Date', 220, y, { size: 9, color: muted }); text(ukDate(d.sentAt), 220, y - 14)
-  text('Due', 360, y, { size: 9, color: muted }); text(ukDate(d.dueAt), 360, y - 14)
-  y -= 48
-  text('Billed to', M, y, { size: 9, color: muted }); text(d.charity, M, y - 14, { f: bold })
-  text('Claim', 360, y, { size: 9, color: muted }); text(`${d.claimRef}${d.hmrcRef ? ` (HMRC ref ${d.hmrcRef})` : ''}`, 360, y - 14)
-  y -= 50
-  line(y)
-  y -= 20
-  text('Description', M, y, { size: 9, f: bold, color: muted }); right('Amount', W - M, y, { size: 9, f: bold })
-  y -= 20
-  text('Gift Aid recovery fee (5%)', M, y, { f: bold })
-  right(gbp(d.fee), W - M, y, { f: bold })
-  y -= 16
-  const explain = [
-    `5% of the Gift Aid BoostAid recovered by emailing donors, on claim ${d.claimRef}.`,
-    `Gift Aid recovered: ${gbp(d.recoveredGiftAid)}.${d.received != null && d.received < d.expected ? ` HMRC paid ${gbp(d.received)} against ${gbp(d.expected)} claimed,` : ''}`,
-    `${d.received != null && d.received < d.expected ? 'so the recovered part paid is ' : 'Recovered Gift Aid paid by HMRC: '}${gbp(d.recoveredPaid)}.`,
-  ]
-  for (const l of explain) { text(l, M, y, { size: 9, color: muted }); y -= 12 }
-  y -= 8
-  line(y)
-  y -= 22
-  text('Total due', M, y, { size: 12, f: bold }); right(gbp(d.fee), W - M, y, { size: 14, f: bold, color: brand })
-  y -= 30
-  const pay = ['Payment by bank transfer, within 14 days of the invoice date.', b.bank ? `Bank details: ${b.bank}` : '', `Please use ${d.number} as the payment reference.`].filter(Boolean)
-  for (const l of pay) { text(l, M, y, { size: 9, color: muted }); y -= 12 }
+  type Style = { size?: number; f?: PDFFont; color?: ReturnType<typeof rgb> }
+  const text = (t: string, x: number, yTop: number, o: Style = {}) =>
+    page.drawText(safe(t), { x, y: top(yTop), size: o.size ?? 10, font: o.f ?? font, color: o.color ?? INK })
+  const right = (t: string, xr: number, yTop: number, o: Style = {}) => text(t, xr - (o.f ?? font).widthOfTextAtSize(safe(t), o.size ?? 10), yTop, o)
+  const rule = (yTop: number) => page.drawLine({ start: { x: M, y: top(yTop) }, end: { x: W - M, y: top(yTop) }, thickness: 0.7, color: RULE })
 
-  // The recovered donations, so the charity can see exactly what the fee is on
-  y -= 18
   const header = () => {
-    text('Recovered donations', M, y, { size: 11, f: bold }); y -= 18
-    text('Date', M, y, { size: 9, f: bold, color: muted }); text('Donor', 140, y, { size: 9, f: bold, color: muted })
-    right('Donation', 440, y, { size: 9, f: bold }); right('Gift Aid', W - M, y, { size: 9, f: bold }); y -= 6; line(y); y -= 14
+    page.drawRectangle({ x: 0, y: top(76), width: W, height: 76, color: NAVY })
+    page.drawRectangle({ x: 0, y: top(78.5), width: W, height: 2.5, color: ORANGE })
+    const size = 26
+    const boostW = bold.widthOfTextAtSize('Boost', size)
+    text('Boost', M, 47, { size, f: bold, color: rgb(1, 1, 1) })
+    text('Aid', M + boostW, 47, { size, f: bold, color: ORANGE })
+    right('Invoice', W - M, 47, { size, f: bold, color: rgb(1, 1, 1) })
   }
+  const footer = () => {
+    rule(765)
+    text('Thank you for using BoostAid', M, 787, { size: 10.5, f: bold })
+    right(`${b.email}  ·  ${b.web}`, W - M, 787, { size: 10.5 })
+    const company = `${b.legalName}, company number ${b.companyNumber}${b.vat ? `, VAT no. ${b.vat}` : ''}${b.address ? `, ${b.address}` : ''}`
+    text(company, M, 803, { size: 9, color: MUTED })
+  }
+
   header()
-  for (const r of d.donations) {
-    if (y < M + 30) { page = pdf.addPage([W, H]); y = H - M; header() }
-    text(ukDate(r.date).replace(/ 20(\d\d)$/, ' 20$1'), M, y, { size: 9 }); text(r.donor.slice(0, 40), 140, y, { size: 9 })
-    right(gbp(r.amount), 440, y, { size: 9 }); right(gbp(Math.round(r.amount * 25) / 100), W - M, y, { size: 9 })
-    y -= 14
+  footer()
+
+  // Billed to (left) and the invoice details (right)
+  text('Billed to', M, 121, { size: 9.5, color: MUTED })
+  text(d.charity, M, 139, { size: 11.5, f: bold })
+  d.charityAddress.slice(0, 4).forEach((l, i) => text(l, M, 155 + i * 15, { size: 9.5 }))
+  const details: [string, string][] = [
+    ['Invoice number', d.number],
+    ['Invoice date', ukDate(d.sentAt)],
+    ['Due date', ukDate(d.dueAt)],
+    ['Claim reference', d.claimRef],
+  ]
+  details.forEach(([k, v], i) => {
+    text(k, 330, 121 + i * 18, { size: 9.5, color: MUTED })
+    right(v, W - M, 121 + i * 18, { size: 9.5, f: bold })
+  })
+  rule(208)
+
+  // The fee
+  const n = d.donations.length
+  text('Gift Aid recovery fee (5%)', M, 244, { size: 12, f: bold })
+  right(gbp(d.fee), W - M, 244, { size: 12, f: bold })
+  let sub = `${gbp(d.recoveredPaid)} Gift Aid recovered from ${n.toLocaleString('en-GB')} donation${n === 1 ? '' : 's'}, ${monthYear(d.sentAt)}`
+  text(sub, M, 260, { size: 9.5, color: MUTED })
+  if (d.received != null && d.received < d.expected) {
+    sub = `HMRC paid ${gbp(d.received)} against ${gbp(d.expected)} claimed, so the fee is on the recovered part that was paid.`
+    text(sub, M, 273, { size: 8.5, color: MUTED })
+  }
+
+  // Total due
+  const bw = W - 2 * M, bh = 56, r = 8
+  page.drawSvgPath(`M ${r} 0 H ${bw - r} Q ${bw} 0 ${bw} ${r} V ${bh - r} Q ${bw} ${bh} ${bw - r} ${bh} H ${r} Q 0 ${bh} 0 ${bh - r} V ${r} Q 0 0 ${r} 0 Z`, { x: M, y: top(282), color: CREAM })
+  text('Total due', M + 20, 315, { size: 15, f: bold })
+  right(gbp(d.fee), W - M - 20, 318, { size: 27, f: bold })
+
+  // Bank details
+  text('Pay by bank transfer', M, 377, { size: 12, f: bold })
+  const cols: [string, string, number][] = [
+    ['Account name', b.legalName, M],
+    ['Sort code', b.sortCode, 183],
+    ['Account number', b.accountNumber, 308],
+    ['Reference', d.number, 433],
+  ]
+  for (const [k, v, x] of cols) {
+    text(k, x, 401, { size: 9.5, color: MUTED })
+    text(v, x, 417, { size: 11, f: bold })
+  }
+
+  // The donations the fee is on, so the charity can see exactly what it covers (continues on new pages if long)
+  let y = 462
+  const LIMIT = 752
+  const listHead = () => {
+    text('Recovered donations', M, y, { size: 11, f: bold }); y += 17
+    text('Date', M, y, { size: 9, f: bold, color: MUTED }); text('Donor', 150, y, { size: 9, f: bold, color: MUTED })
+    right('Donation', 440, y, { size: 9, f: bold, color: MUTED }); right('Gift Aid', W - M, y, { size: 9, f: bold, color: MUTED })
+    y += 6; rule(y); y += 14
+  }
+  if (n) {
+    listHead()
+    for (const r of d.donations) {
+      if (y > LIMIT) {
+        page = pdf.addPage([W, H]); header(); footer(); y = 112; listHead()
+      }
+      text(ukDate(r.date), M, y, { size: 9 }); text(r.donor.slice(0, 40), 150, y, { size: 9 })
+      right(gbp(r.amount), 440, y, { size: 9 }); right(gbp(Math.round(r.amount * 25) / 100), W - M, y, { size: 9 })
+      y += 14
+    }
   }
   return pdf.save()
 }

@@ -9,6 +9,7 @@ export interface CharityInfo {
   name: string
   /** Replies to donor emails go here, and BoostAid's invoices are sent here. */
   contactEmail: string
+  address: string
   /** Admin only: this charity's login (who, and whether they have signed in yet). */
   login?: { email: string; lastLoginAt: string | null; mustChangePassword: boolean } | null
   createdAt: string

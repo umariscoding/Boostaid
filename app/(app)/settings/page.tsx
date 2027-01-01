@@ -248,6 +248,7 @@ export default function SettingsPage() {
                 <tr className="border-b border-line">
                   <th className={th}>Charity</th>
                   <th className={th}>Contact email</th>
+                  <th className={th}>Address for invoices</th>
                   {admin && <th className={th}>Login</th>}
                   <th className={thr}>Claims</th>
                   <th className={thr}>Donations</th>
@@ -261,6 +262,7 @@ export default function SettingsPage() {
                   <tr key={c.id} className="border-b border-line-soft last:border-0">
                     <td className={`${td} min-w-[150px] font-medium text-ink`}>{c.name}</td>
                     <td className={td}><ContactEmail charity={c} onSaved={refresh} /></td>
+                    <td className={td}><ContactAddress charity={c} onSaved={refresh} /></td>
                     {admin && (
                       <td className={td}>
                         {c.login ? (
@@ -380,6 +382,39 @@ function ContactEmail({ charity, onSaved }: { charity: CharityInfo; onSaved: () 
         onChange={(e) => setValue(e.target.value)}
         onBlur={save}
         maxLength={200}
+      />
+      {state !== 'idle' && <div className={`mt-1 text-xs ${state === 'saved' || state === 'saving' ? 'text-muted' : 'text-bad'}`}>{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state}</div>}
+    </div>
+  )
+}
+
+/** The charity's postal address, as printed under its name on BoostAid's invoices. Saves when you leave the box. */
+function ContactAddress({ charity, onSaved }: { charity: CharityInfo; onSaved: () => Promise<unknown> }) {
+  const [value, setValue] = useState(charity.address)
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | string>('idle')
+  const save = async () => {
+    if (value.trim() === charity.address.trim()) return
+    setState('saving')
+    try {
+      await apiJson(`/api/charities/${charity.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: value }) })
+      await onSaved()
+      setState('saved')
+      setTimeout(() => setState('idle'), 2000)
+    } catch (e) {
+      setState((e as Error).message)
+    }
+  }
+  return (
+    <div>
+      <textarea
+        aria-label={`Address for invoices: ${charity.name}`}
+        className={`${inputClass.replace('h-11', '').replace('w-full', 'w-44')} py-2 leading-snug`}
+        rows={2}
+        value={value}
+        placeholder={'Street\nTown, postcode'}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={save}
+        maxLength={320}
       />
       {state !== 'idle' && <div className={`mt-1 text-xs ${state === 'saved' || state === 'saving' ? 'text-muted' : 'text-bad'}`}>{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state}</div>}
     </div>

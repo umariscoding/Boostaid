@@ -16,11 +16,13 @@ async function invoiceData(c: ClaimRecovery, sentAt: Date, dueAt: Date): Promise
     .from(donations)
     .where(and(eq(donations.claimId, c.claimId), eq(donations.recovered, true)))
     .orderBy(asc(donations.donationDate))
+  const [ch] = await getDb().select({ address: charities.address }).from(charities).where(eq(charities.id, c.charityId))
   return {
     number: invoiceNumber(c.ref),
     sentAt,
     dueAt,
     charity: c.charityName,
+    charityAddress: (ch?.address ?? '').split('\n').map((l) => l.trim()).filter(Boolean),
     claimRef: c.ref,
     hmrcRef: c.hmrcRef,
     expected: c.expected,

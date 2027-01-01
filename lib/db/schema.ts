@@ -57,6 +57,8 @@ export const charities = pgTable(
     name: text('name').notNull(),
     /** The charity's own email: replies to donor emails go here, and BoostAid's invoices are sent here. */
     contactEmail: text('contact_email'),
+    /** Postal address, printed under the charity's name on BoostAid's invoices (one line per row of text). */
+    address: text('address'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('charities_name_lower_unique').on(sql`lower(${t.name})`)]

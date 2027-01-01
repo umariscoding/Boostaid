@@ -13,12 +13,13 @@ export const GET = withAuth(async (req) => {
     id: string
     name: string
     contact_email: string | null
+    address: string | null
     created_at: Date
     claims: number
     donations: number
     donated: string
   }>(sql`
-    select c.id, c.name, c.contact_email, c.created_at,
+    select c.id, c.name, c.contact_email, c.address, c.created_at,
       (select count(*)::int from claims cl join batches b on b.id = cl.batch_id where b.charity_id = c.id) as claims,
       (select count(*)::int from donations d join claims cl on cl.id = d.claim_id join batches b on b.id = cl.batch_id
         where b.charity_id = c.id) as donations,
@@ -40,6 +41,7 @@ export const GET = withAuth(async (req) => {
       id: r.id,
       name: r.name,
       contactEmail: r.contact_email ?? '',
+      address: r.address ?? '',
       createdAt: new Date(r.created_at).toISOString(),
       claimCount: r.claims,
       donationCount: r.donations,
@@ -87,7 +89,7 @@ export const POST = withAuth(async (req) => {
   }
   return NextResponse.json(
     {
-      charity: { id: created.id, name: created.name, contactEmail, createdAt: created.createdAt.toISOString(), claimCount: 0, donationCount: 0, donated: 0, login: login ? { email: login.email, lastLoginAt: null, mustChangePassword: true } : null },
+      charity: { id: created.id, name: created.name, contactEmail, address: '', createdAt: created.createdAt.toISOString(), claimCount: 0, donationCount: 0, donated: 0, login: login ? { email: login.email, lastLoginAt: null, mustChangePassword: true } : null },
       login,
     },
     { status: 201 }
